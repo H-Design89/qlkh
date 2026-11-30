@@ -68,6 +68,7 @@
     optionalSpecs: [...QLKHDB.DEFAULT_OPTIONAL_SPECS],
     cloudConfig: { url: '', token: '', lastSyncAt: '' },
     cloudStatus: 'offline',
+    briefViewMode: localStorage.getItem('qlkh_brief_view') || 'cards',
     customers: [],
     briefs: [],
     attachmentCounts: {},
@@ -187,8 +188,140 @@
   }
 
   function getSpecVal(brief, key) {
-    const found = (brief.specs || []).find((s) => s.key === key);
-    return found ? found.value : '';
+    const specs = (brief.specs || []).filter((s) => !s.isGroupHeader);
+    let found = specs.find((s) => s.key === key);
+    if (!found) {
+      const labelHints = {
+        capacity: ['công suất', 'năng suất'],
+        refrigerant: ['môi chất'],
+        temp: ['te / t', 'nhiệt độ', 'te/t'],
+        room_size: ['kích thước lọt lòng', 'kích thước phòng'],
+      };
+      const hints = labelHints[key] || [];
+      found = specs.find((s) => {
+        const lbl = (s.label || '').toLowerCase();
+        return hints.some((h) => lbl.includes(h));
+      });
+    }
+    return found ? (found.value || '').trim() : '';
+  }
+
+  function isRefrigerantSpecRow(r) {
+    if (!r || r.isGroupHeader) return false;
+    if (r.key === 'refrigerant') return true;
+    const lbl = (r.label || '').toLowerCase();
+    return lbl.includes('môi chất') || lbl.includes('gas lạnh') || lbl.includes('refrigerant');
+  }
+
+  /**
+   * Trích xuất danh sách hạng mục (Tên loại dàn, Công suất + màu + SL, Môi chất)
+   * dùng chung cho cả Thẻ, Bảng và Tổng quan để luôn khớp 100% với nội dung phiếu.
+   */
+  function getBriefProductSummaries(b) {
+    const specs = b.specs || [];
+    const hasGroups = specs.some((s) => s.isGroupHeader);
+
+    if (hasGroups) {
+      const sections = [];
+      let current = { name: (b.title || '').trim() || 'Hạng mục 1', rows: [] };
+      for (const s of specs) {
+        if (s.isGroupHeader) {
+          if (current.rows.length > 0) sections.push(current);
+          current = { name: (s.label || '').trim() || 'Sản phẩm', rows: [] };
+        } else {
+          current.rows.push(s);
+        }
+      }
+      if (current.rows.length > 0 || sections.length === 0) sections.push(current);
+
+      return {
+        hasGroups: true,
+        items: sections.map((sec) => {
+          const capRows = sec.rows.filter((r) => isCapacitySpecRow(r) && (r.value || '').trim());
+          const refRow = sec.rows.find((r) => isRefrigerantSpecRow(r) && (r.value || '').trim());
+          const firstQty =
+            capRows.map((r) => (r.qty || '').trim()).find(Boolean) ||
+            sec.rows.map((r) => (r.qty || '').trim()).find(Boolean) ||
+            '';
+          return {
+            name: sec.name,
+            caps: capRows.map((r) => ({
+              value: (r.value || '').trim(),
+              qty: (r.qty || '').trim(),
+              capColor: getRowCapColor(r, b.designType),
+            })),
+            qty: firstQty,
+            refrigerant: refRow ? (refRow.value || '').trim() : '',
+          };
+        }),
+      };
+    }
+
+    const nonGroup = specs.filter((s) => !s.isGroupHeader);
+    const capRows = nonGroup.filter((r) => isCapacitySpecRow(r) && (r.value || '').trim());
+    const refRow = nonGroup.find((r) => isRefrigerantSpecRow(r) && (r.value || '').trim());
+    const firstQty =
+      capRows.map((r) => (r.qty || '').trim()).find(Boolean) ||
+      (b.quantity || '').trim();
+    return {
+      hasGroups: false,
+      items: [
+        {
+          name: (b.title || '').trim(),
+          caps: capRows.map((r) => ({
+            value: (r.value || '').trim(),
+            qty: (r.qty || '').trim() || (b.quantity || '').trim(),
+            capColor: getRowCapColor(r, b.designType),
+          })),
+          qty: firstQty,
+          refrigerant: refRow ? (refRow.value || '').trim() : '',
+        },
+      ],
+    };
+  }
+
+  function buildBriefSummaryHtml(b) {
+    const { hasGroups, items } = getBriefProductSummaries(b);
+
+    if (hasGroups) {
+      return `<div class="brief-group-summary">${items
+        .map((item) => {
+          const parts = [];
+          item.caps.forEach((c) => {
+            const dtInfo = getDesignTypeInfo(c.capColor);
+            const qTxt = c.qty ? ` (SL: ${esc(c.qty)})` : '';
+            parts.push(
+              `<span style="background:${dtInfo.capBg};color:${dtInfo.capText};padding:1px 6px;border-radius:4px;font-weight:700">⚡ ${esc(c.value)}${qTxt}</span>`
+            );
+          });
+          if (item.refrigerant) {
+            parts.push(`<span>❄ <b>${esc(item.refrigerant)}</b></span>`);
+          }
+          return `<div class="brief-group-line"><strong>▸ ${esc(item.name)}</strong>${parts.length ? ': ' + parts.join(' • ') : ': <em style="color:var(--text-light)">Chưa nhập CS / môi chất</em>'}</div>`;
+        })
+        .join('')}</div>`;
+    }
+
+    const item = items[0];
+    const chips = [];
+    if (item.name) {
+      chips.push(`<span class="spec-chip"><strong>${esc(item.name)}</strong></span>`);
+    }
+    item.caps.forEach((c) => {
+      const dtInfo = getDesignTypeInfo(c.capColor);
+      const qtyPart = c.qty ? ` • SL: ${esc(c.qty)}` : '';
+      chips.push(
+        `<span class="spec-chip" style="background:${dtInfo.capBg};color:${dtInfo.capText};font-weight:700;border-color:${dtInfo.borderColor}">⚡ ${esc(c.value)}${qtyPart}</span>`
+      );
+    });
+    if (item.refrigerant) {
+      chips.push(`<span class="spec-chip">❄ Môi chất: <strong>${esc(item.refrigerant)}</strong></span>`);
+    }
+
+    if (chips.length === 0) {
+      return '<div class="spec-chips"><span class="spec-chip" style="color:var(--danger)">Chưa nhập thông số kỹ thuật</span></div>';
+    }
+    return `<div class="spec-chips">${chips.join('')}</div>`;
   }
 
   // ==================== STRICT COMPLETENESS VALIDATION ====================
@@ -207,15 +340,12 @@
       else missing.push(msg);
     };
 
-    // 1. Thông tin khách hàng
-    check(Boolean(customer && (customer.company || '').trim()), 'Khách hàng: Tên Cty');
-    check(Boolean(customer && (customer.name || '').trim()), 'Khách hàng: Người đại diện / liên hệ');
-    check(Boolean(customer && (customer.phone || '').trim()), 'Khách hàng: Số điện thoại');
+    // 1. Thông tin khách hàng (chỉ bắt buộc Tên công ty)
+    check(Boolean(customer && (customer.company || '').trim()), 'Khách hàng: Tên công ty');
 
     // 2. Thông tin chung của phiếu
     check(Boolean((brief.title || '').trim()), 'Tên thiết bị / Chủng loại');
     check(Boolean((brief.quantity || '').trim() && Number(String(brief.quantity).replace(',', '.')) > 0), 'Số lượng (phải > 0)');
-    check(Boolean((brief.unit || '').trim()), 'Đơn vị tính');
     check(Boolean((brief.receivedDate || '').trim()), 'Ngày lập phiếu');
     check(Boolean((brief.deadline || '').trim()), 'Hạn bàn giao (Deadline)');
     check(Boolean((brief.preparedBy || '').trim()), 'Người lập phiếu / Kỹ sư phụ trách');
@@ -227,6 +357,10 @@
     } else {
       specs.forEach((s, idx) => {
         const label = (s.label || '').trim();
+        if (s.isGroupHeader) {
+          check(Boolean(label), `Hàng tên sản phẩm (gộp cột) dòng ${idx + 1} chưa nhập tên`);
+          return;
+        }
         const val = (s.value || '').trim();
         check(Boolean(label && val), `Thông số "${label || 'Dòng ' + (idx + 1)}" chưa điền giá trị`);
       });
@@ -431,8 +565,25 @@
     $('#storageInfo').textContent = `${state.briefs.length} phiếu • ${totalLinks} link tài liệu Drive`;
 
     populateCustomerSelects();
+    populateYearFilter();
     refreshSmartSuggestions();
     renderAllViews();
+  }
+
+  function populateYearFilter() {
+    const sel = $('#briefFilterYear');
+    if (!sel) return;
+    const prev = sel.value;
+    const years = new Set([String(new Date().getFullYear())]);
+    state.briefs.forEach((b) => {
+      const y = (b.receivedDate || '').slice(0, 4);
+      if (/^\d{4}$/.test(y)) years.add(y);
+    });
+    const sorted = Array.from(years).sort((a, b) => b.localeCompare(a));
+    sel.innerHTML =
+      '<option value="">Tất cả năm</option>' +
+      sorted.map((y) => `<option value="${y}">Năm ${y}</option>`).join('');
+    if (prev && years.has(prev)) sel.value = prev;
   }
 
   // ==================== SMART INPUT MEMORY & AUTOCOMPLETE ====================
@@ -625,18 +776,18 @@
       activeEl.innerHTML = activeBriefs
         .map((b) => {
           const dl = deadlineStatus(b.deadline, b.status);
-          const cap = getSpecVal(b, 'capacity');
           const v = validateBriefCompleteness(b, getCustomer(b.customerId));
           return `
             <div class="mini-row ${!v.isComplete ? 'row-incomplete' : ''}" data-open-brief="${esc(b.id)}">
-              <div>
+              <div style="flex:1;min-width:0">
                 <div class="mini-row-title">
-                  <span class="code-pill">${esc(b.code)}</span> ${esc(getCustomerCompanyOnly(b.customerId))} — ${esc(b.title)}
+                  <span class="code-pill">${esc(b.code)}</span> ${esc(getCustomerCompanyOnly(b.customerId))}${b.projectName ? ` • <span style="font-weight:500;color:var(--text-muted)">${esc(b.projectName)}</span>` : ''}
                   ${!v.isComplete ? '<span class="badge prio-khan_cap" style="margin-left:4px">Thiếu TT</span>' : ''}
                 </div>
-                <div class="mini-row-meta">${cap ? `⚡ ${esc(cap)} kW` : ''}${b.quantity ? ` • SL: ${esc(b.quantity)} ${esc(b.unit || '')}` : ''} • <span class="${dl.cls}">Hạn: ${dl.label}</span></div>
+                <div style="margin:4px 0">${buildBriefSummaryHtml(b)}</div>
+                <div class="mini-row-meta">📅 Tạo: <strong>${formatDate(b.receivedDate)}</strong> • <span class="${dl.cls}">Hạn: ${dl.label}</span></div>
               </div>
-              <span class="badge status-${esc(b.status)}">${esc(STATUS_MAP[b.status] || b.status)}</span>
+              <span class="badge status-${esc(b.status)}" style="flex-shrink:0">${esc(STATUS_MAP[b.status] || b.status)}</span>
             </div>
           `;
         })
@@ -692,39 +843,144 @@
     const statusF = $('#briefFilterStatus').value;
     const custF = $('#briefFilterCustomer').value;
     const prioF = $('#briefFilterPriority').value;
+    const dateFrom = ($('#briefFilterDateFrom') ? $('#briefFilterDateFrom').value : '').trim();
+    const dateTo = ($('#briefFilterDateTo') ? $('#briefFilterDateTo').value : '').trim();
+    const monthF = ($('#briefFilterMonth') ? $('#briefFilterMonth').value : '').trim();
+    const yearF = ($('#briefFilterYear') ? $('#briefFilterYear').value : '').trim();
 
     return state.briefs.filter((b) => {
       if (statusF && b.status !== statusF) return false;
       if (custF && b.customerId !== custF) return false;
       if (prioF && b.priority !== prioF) return false;
+
+      // Lọc theo thời gian (Từ ngày / Đến ngày / Tháng / Năm tạo phiếu)
+      const recDate = (b.receivedDate || '').slice(0, 10);
+      if (dateFrom && (!recDate || recDate < dateFrom)) return false;
+      if (dateTo && (!recDate || recDate > dateTo)) return false;
+      if (monthF && (!recDate || recDate.slice(5, 7) !== monthF)) return false;
+      if (yearF && (!recDate || recDate.slice(0, 4) !== yearF)) return false;
+
       if (!Number.isNaN(capTarget) && capTarget > 0) {
-        if (!matchesCapacityRange(getSpecVal(b, 'capacity'), capTarget)) return false;
+        const capAll = (b.specs || []).filter((s) => isCapacitySpecRow(s)).map((s) => s.value).join(' ');
+        if (!matchesCapacityRange(capAll || getSpecVal(b, 'capacity'), capTarget)) return false;
       }
       if (equipF) {
-        const normTitle = (b.title || '').toLowerCase().replace(/\s*-\s*/g, ' ');
+        const groupTitles = (b.specs || []).filter((s) => s.isGroupHeader).map((s) => s.label).join(' ');
+        const normTitle = `${b.title || ''} ${groupTitles}`.toLowerCase().replace(/\s*-\s*/g, ' ');
         if (!normTitle.includes(equipF)) return false;
       }
       if (refF) {
-        const refVal = (getSpecVal(b, 'refrigerant') || '').toLowerCase();
-        if (!refVal.includes(refF)) return false;
+        const refAll = (b.specs || []).filter((s) => isRefrigerantSpecRow(s)).map((s) => s.value).join(' ').toLowerCase();
+        if (!(refAll || (getSpecVal(b, 'refrigerant') || '').toLowerCase()).includes(refF)) return false;
       }
       if (tokens.length > 0) {
         const custName = getCustomerLabel(b.customerId).toLowerCase();
         const specText = (b.specs || []).map((s) => `${s.label} ${s.value} ${s.note}`).join(' ');
-        const hay = `${b.code} ${b.projectName || ''} ${b.cadFolder || ''} ${b.title} ${b.quantity} ${b.unit} ${specText} ${b.description} ${custName}`.toLowerCase();
+        const dateText = `${b.receivedDate || ''} ${formatDate(b.receivedDate)}`;
+        const hay = `${b.code} ${b.projectName || ''} ${b.cadFolder || ''} ${b.title} ${b.quantity} ${b.unit} ${specText} ${b.description} ${custName} ${dateText}`.toLowerCase();
         if (!tokens.every((t) => hay.includes(t))) return false;
       }
       return true;
     });
   }
 
-  // ==================== BRIEFS LIST ====================
+  // ==================== BRIEFS LIST (CARDS & TABLE) ====================
+  function setBriefViewMode(mode) {
+    state.briefViewMode = mode === 'table' ? 'table' : 'cards';
+    localStorage.setItem('qlkh_brief_view', state.briefViewMode);
+    const btnC = $('#btnBriefViewCards');
+    const btnT = $('#btnBriefViewTable');
+    if (btnC) btnC.classList.toggle('active', state.briefViewMode === 'cards');
+    if (btnT) btnT.classList.toggle('active', state.briefViewMode === 'table');
+    renderBriefsList();
+  }
+
   function renderBriefsList() {
     const filtered = getFilteredBriefs();
-
     const container = $('#briefsList');
+    const btnC = $('#btnBriefViewCards');
+    const btnT = $('#btnBriefViewTable');
+    if (btnC) btnC.classList.toggle('active', state.briefViewMode === 'cards');
+    if (btnT) btnT.classList.toggle('active', state.briefViewMode === 'table');
+
     if (filtered.length === 0) {
       container.innerHTML = `<div class="empty-state" style="grid-column:1/-1">Không tìm thấy phiếu mẫu nào khớp điều kiện tra cứu. Nhấn <strong>+ Tạo phiếu mới</strong> để tạo thiết kế mới từ đầu.</div>`;
+      return;
+    }
+
+    if (state.briefViewMode === 'table') {
+      const rowsHtml = filtered
+        .map((b) => {
+          const dl = deadlineStatus(b.deadline, b.status);
+          const v = validateBriefCompleteness(b, getCustomer(b.customerId));
+          const { hasGroups, items } = getBriefProductSummaries(b);
+
+          const equipCellHtml = hasGroups
+            ? items.map((it) => `<div class="tbl-sub-line"><strong>▸ ${esc(it.name)}</strong></div>`).join('')
+            : `<strong>${esc(items[0].name || b.title)}</strong>`;
+
+          const capCellHtml = items
+            .map((it) => {
+              if (!it.caps.length) return `<div class="tbl-sub-line">—</div>`;
+              const pills = it.caps
+                .map((c) => {
+                  const dtInfo = getDesignTypeInfo(c.capColor);
+                  return `<span class="table-cap-pill" style="background:${dtInfo.capBg};color:${dtInfo.capText};border:1px solid ${dtInfo.borderColor}">${esc(c.value)}</span>`;
+                })
+                .join(' ');
+              return `<div class="tbl-sub-line">${pills}</div>`;
+            })
+            .join('');
+
+          const refCellHtml = items
+            .map((it) => `<div class="tbl-sub-line">${esc(it.refrigerant || '—')}</div>`)
+            .join('');
+
+          return `
+            <tr class="${!v.isComplete ? 'row-incomplete' : ''}" data-open-brief="${esc(b.id)}">
+              <td>
+                <span class="code-pill">${esc(b.code)}</span>
+                ${!v.isComplete ? `<div style="font-size:11px;color:var(--danger);font-weight:600;margin-top:2px">⚠ Thiếu ${v.missing.length} mục</div>` : ''}
+              </td>
+              <td style="white-space:nowrap">${formatDate(b.receivedDate)}</td>
+              <td>
+                <strong>${esc(getCustomerCompanyOnly(b.customerId))}</strong>
+                ${b.projectName ? `<div style="font-size:11.5px;color:var(--text-muted)">${esc(b.projectName)}</div>` : ''}
+              </td>
+              <td>${equipCellHtml}</td>
+              <td>${capCellHtml}</td>
+              <td>${refCellHtml}</td>
+              <td><span class="badge status-${esc(b.status)}">${esc(STATUS_MAP[b.status] || b.status)}</span></td>
+              <td class="${dl.cls}" style="white-space:nowrap">${dl.label}</td>
+              <td style="white-space:nowrap">
+                <button type="button" class="btn btn-reuse-green btn-sm" style="padding:3px 7px;font-size:11.5px" data-reuse-brief="${esc(b.id)}" title="Dùng lại mẫu (màu xanh)">🟢</button>
+                <button type="button" class="btn btn-reuse-yellow btn-sm" style="padding:3px 7px;font-size:11.5px" data-clone-edit-brief="${esc(b.id)}" title="Nhân bản sửa (màu vàng)">🟡</button>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      container.innerHTML = `
+        <div class="briefs-table-wrap">
+          <table class="briefs-data-table">
+            <thead>
+              <tr>
+                <th>Mã YC</th>
+                <th>Ngày tạo</th>
+                <th>Khách hàng / Dự án</th>
+                <th>Loại dàn</th>
+                <th>Công suất</th>
+                <th>Môi chất</th>
+                <th>Trạng thái</th>
+                <th>Hạn giao</th>
+                <th>Nhân bản</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
       return;
     }
 
@@ -732,10 +988,6 @@
       .map((b) => {
         const dl = deadlineStatus(b.deadline, b.status);
         const linkCount = (b.driveLinks || []).length;
-        const cap = getSpecVal(b, 'capacity');
-        const ref = getSpecVal(b, 'refrigerant');
-        const temp = getSpecVal(b, 'temp');
-        const room = getSpecVal(b, 'room_size');
         const v = validateBriefCompleteness(b, getCustomer(b.customerId));
         const primaryCap = getBriefPrimaryCapRow(b);
         const dtKey = getRowCapColor(primaryCap, b.designType);
@@ -755,15 +1007,10 @@
             </div>
             <h3 class="brief-title">${esc(b.title)}</h3>
             <div class="brief-customer">🏭 <strong>Cty: ${esc(getCustomerCompanyOnly(b.customerId))}</strong>${b.projectName ? ` • ${esc(b.projectName)}` : ''}</div>
-            <div class="spec-chips">
-              ${cap ? `<span class="spec-chip" style="background:${dtInfo.capBg};color:${dtInfo.capText};font-weight:700;border-color:${dtInfo.borderColor}">CS: ${esc(cap)} kW (${esc(b.quantity || '1')} ${esc(b.unit || 'bộ')})</span>` : ''}
-              ${ref ? `<span class="spec-chip">MC: ${esc(ref)}</span>` : ''}
-              ${temp ? `<span class="spec-chip">Te/Tr: ${esc(temp)}</span>` : ''}
-              ${room ? `<span class="spec-chip">Phòng: ${esc(room)}</span>` : ''}
-            </div>
+            ${buildBriefSummaryHtml(b)}
             <div class="brief-card-footer">
-              <span class="${dl.cls}">Hạn: ${dl.label}</span>
-              <span>${linkCount ? `🔗 ${linkCount} tài liệu Drive` : 'Chưa gắn link tài liệu'}</span>
+              <span>📅 Tạo: <strong>${formatDate(b.receivedDate)}</strong> • <span class="${dl.cls}">Hạn: ${dl.label}</span></span>
+              <span>${linkCount ? `🔗 ${linkCount} tài liệu` : ''}</span>
             </div>
             <div class="brief-card-actions">
               <button type="button" class="btn btn-reuse-green btn-sm" data-reuse-brief="${esc(b.id)}" title="Tạo phiếu mới dùng lại mẫu này (hàng Công suất màu xanh)">🟢 Dùng lại mẫu</button>
@@ -1078,7 +1325,7 @@
   function openCustomerForm(customer = null) {
     $('#formCustomer').reset();
     $('#custId').value = customer ? customer.id : '';
-    $('#modalCustomerTitle').textContent = customer ? `Chỉnh sửa khách hàng (${customer.code})` : 'Thêm khách hàng (Cty) mới';
+    $('#modalCustomerTitle').textContent = customer ? `Chỉnh sửa khách hàng (${customer.code})` : 'Thêm khách hàng mới';
     if (customer) {
       $('#custCompany').value = customer.company || '';
       $('#custName').value = customer.name || '';
@@ -1385,17 +1632,20 @@
       ...s,
       label: (s.label || '').trim(),
       value: (s.value || '').trim(),
+      qty: (s.qty || '').trim(),
       note: (s.note || '').trim(),
       capColor: s.capColor || 'thiet_ke',
     }));
     const primaryCap = specs.find((s) => isCapacitySpecRow(s));
+    const formQty = $('#briefQty').value.trim();
+    const resolvedQty = formQty || (primaryCap && primaryCap.qty ? primaryCap.qty : '');
     return {
       templateId: $('#briefTemplate').value || 'dan_lanh_dong_gio',
       customerId: $('#briefCustomerId').value,
       title: $('#briefTitle').value.trim(),
       projectName: $('#briefProjectName').value.trim(),
       designType: primaryCap ? primaryCap.capColor : 'thiet_ke',
-      quantity: $('#briefQty').value.trim(),
+      quantity: resolvedQty,
       unit: $('#briefUnit').value.trim(),
       revision: $('#briefRevision').value.trim() || 'Rev. 01',
       receivedDate: $('#briefReceivedDate').value,
@@ -1426,7 +1676,6 @@
         ['#briefCustomerId', Boolean(draft.customerId)],
         ['#briefTitle', Boolean(draft.title)],
         ['#briefQty', Boolean(draft.quantity && Number(draft.quantity.replace(',', '.')) > 0)],
-        ['#briefUnit', Boolean(draft.unit)],
         ['#briefReceivedDate', Boolean(draft.receivedDate)],
         ['#briefDeadline', Boolean(draft.deadline)],
         ['#briefPreparedBy', Boolean(draft.preparedBy)],
@@ -1594,8 +1843,32 @@
   function renderSpecEditorRows() {
     const tbody = $('#specRowsBody');
     const total = state.formSpecs.length;
+    const headerQty = ($('#briefQty') ? $('#briefQty').value : '').trim();
     tbody.innerHTML = state.formSpecs
       .map((row, idx) => {
+        if (row.isGroupHeader) {
+          const isMissing = !(row.label || '').trim();
+          return `
+      <tr class="${isMissing ? 'row-missing' : 'row-group-header'}" data-spec-row-idx="${idx}">
+        <td colspan="2">
+          <div class="spec-label-cell">
+            <span class="spec-drag-handle" title="Cầm kéo để đổi vị trí hàng">⋮⋮</span>
+            <input type="text" value="${esc(row.label)}" list="listEquipTypes" data-spec-field="label" data-spec-idx="${idx}" placeholder="Tên loại sản phẩm mới (VD: Dàn lạnh, FCU, Đông gió...)..." />
+          </div>
+        </td>
+        <td>
+          <input type="text" value="${esc(row.qty || '')}" list="listUnits" data-spec-field="qty" data-spec-idx="${idx}" placeholder="ĐVT" style="text-align:center;font-weight:700" />
+        </td>
+        <td>
+          <input type="text" value="${esc(row.note || '')}" list="dl_spec_notes" data-spec-field="note" data-spec-idx="${idx}" placeholder="Ghi chú nhóm SP..." />
+        </td>
+        <td style="text-align:center;white-space:nowrap">
+          <button type="button" class="row-move-btn" data-move-spec-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Đưa lên">↑</button>
+          <button type="button" class="row-move-btn" data-move-spec-down="${idx}" ${idx === total - 1 ? 'disabled' : ''} title="Đưa xuống">↓</button>
+          <button type="button" class="icon-btn" style="width:24px;height:24px;font-size:17px" data-remove-spec-row="${idx}" title="Xóa dòng">&times;</button>
+        </td>
+      </tr>`;
+        }
         const isCap = isCapacitySpecRow(row);
         const capCol = getRowCapColor(row);
         const isMissing = !(row.label || '').trim() || !(row.value || '').trim();
@@ -1607,6 +1880,7 @@
               ? 'row-highlight'
               : '';
         const valListId = row.datalist || specSlug(row.label);
+        const rowQtyVal = row.qty !== undefined && row.qty !== '' ? row.qty : isCap ? headerQty : '';
         return `
       <tr class="${rowCls}" data-spec-row-idx="${idx}">
         <td>
@@ -1617,6 +1891,9 @@
         </td>
         <td>
           <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />
+        </td>
+        <td>
+          <input type="text" value="${esc(rowQtyVal)}" data-spec-field="qty" data-spec-idx="${idx}" placeholder="${isCap ? 'SL' : ''}" style="text-align:center;font-weight:700" />
         </td>
         <td>
           <input type="text" value="${esc(row.note || '')}" list="dl_spec_notes" data-spec-field="note" data-spec-idx="${idx}" placeholder="Ghi chú riêng (tùy chọn)..." />
@@ -1738,12 +2015,38 @@
   }
 
   // ==================== MODERN REFERENCE-STYLE SPECIFICATION SHEET ====================
+  function formatUnitLabel(unit) {
+    const u = (unit || 'Bộ').trim();
+    if (!u) return 'Bộ';
+    return u.charAt(0).toUpperCase() + u.slice(1);
+  }
+
   function buildConfirmationDocumentHtml(b) {
     const c = getCustomer(b.customerId) || {};
     const specs = b.specs || [];
 
     const rowsHtml = specs
       .map((s) => {
+        if (s.isGroupHeader) {
+          const hasRight = Boolean((s.qty || '').trim() || (s.note || '').trim());
+          const groupRow = !hasRight
+            ? `<tr class="doc-row-group"><td colspan="4">${esc(s.label || 'Loại sản phẩm')}</td></tr>`
+            : `
+            <tr class="doc-row-group">
+              <td colspan="2">${esc(s.label || 'Loại sản phẩm')}</td>
+              <td class="ref-spec-q" style="font-size:13px">${(s.qty || '').trim() ? esc(formatUnitLabel(s.qty)) : ''}</td>
+              <td class="ref-spec-n" style="font-weight:600;color:#334155">${esc(s.note || '')}</td>
+            </tr>
+          `;
+          const subHeaderRow = `
+            <tr class="ref-modern-colhead">
+              <th colspan="2">Specification</th>
+              <th class="ref-col-qty">Số lượng</th>
+              <th>Note</th>
+            </tr>
+          `;
+          return groupRow + subHeaderRow;
+        }
         const isCap = isCapacitySpecRow(s);
         const capCol = getRowCapColor(s, b.designType);
         const isMissing = !(s.label || '').trim() || !(s.value || '').trim();
@@ -1761,11 +2064,14 @@
             ? esc(s.value)
             : '<span class="doc-missing-tag">Chưa có thông tin</span>'
           }</td>
+            <td class="ref-spec-q">${(s.qty || '').trim() ? esc(s.qty) : isCap ? esc(b.quantity || '—') : ''}</td>
             <td class="ref-spec-n">${esc(s.note || '')}</td>
           </tr>
         `;
       })
       .join('');
+
+    const firstIsGroup = specs.length > 0 && Boolean(specs[0].isGroupHeader);
 
     return `
       <div class="confirm-doc">
@@ -1791,23 +2097,31 @@
         </div>
 
         <table class="ref-modern-table">
+          <colgroup>
+            <col style="width:31%" />
+            <col style="width:32%" />
+            <col style="width:70px" />
+            <col />
+          </colgroup>
           <thead>
             <tr class="ref-modern-equip">
-              <td colspan="2">
-                <div class="ref-equip-flex">
-                  <span>${esc(b.title)}</span>
-                  <span class="doc-qty-pill">${esc(b.quantity || '—')} ${esc(b.unit || 'bộ')}</span>
-                </div>
+              <td colspan="3">
+                <span>${esc(b.title)}</span>
               </td>
               <td style="text-align:right;font-size:12.5px">
                 <div>📅 ${formatDate(b.receivedDate)}</div>
                 ${b.headerNote ? `<div style="font-weight:500;font-size:11.5px;opacity:0.9;margin-top:2px">${esc(b.headerNote)}</div>` : ''}
               </td>
             </tr>
-            <tr class="ref-modern-colhead">
+            ${
+              firstIsGroup
+                ? ''
+                : `<tr class="ref-modern-colhead">
               <th colspan="2">Specification</th>
+              <th class="ref-col-qty">Số lượng</th>
               <th>Note</th>
-            </tr>
+            </tr>`
+            }
           </thead>
           <tbody>
             ${rowsHtml}
@@ -1875,9 +2189,11 @@
       const dpr = 2;
       const pad = 16;
       const W = isWide ? 820 : 680;
-      const col1W = Math.round(W * 0.34);
-      const col2W = Math.round(W * 0.36);
-      const col3W = W - col1W - col2W;
+      const col3W = 68;
+      const remW = W - col3W;
+      const col1W = Math.round(remW * 0.35);
+      const col2W = Math.round(remW * 0.36);
+      const col4W = remW - col1W - col2W;
       const fontBase = '13px "Segoe UI", Arial, sans-serif';
       const fontBold = '700 13px "Segoe UI", Arial, sans-serif';
       const lineH = 18;
@@ -1887,19 +2203,29 @@
 
       // Measure spec row heights
       const measuredRows = specs.map((s) => {
+        if (s.isGroupHeader) {
+          mctx.font = '800 14px "Segoe UI", Arial, sans-serif';
+          const lLines = wrapCanvasLines(mctx, s.label || 'Loại sản phẩm', col1W + col2W - 20);
+          mctx.font = fontBase;
+          const nLines = wrapCanvasLines(mctx, s.note || '', col4W - 20);
+          const maxLines = Math.max(lLines.length, nLines.length, 1);
+          const groupH = Math.max(34, maxLines * lineH + 14);
+          return { s, lLines, vLines: [], nLines, groupH, h: groupH + 28 };
+        }
         mctx.font = fontBold;
-        const lLines = wrapCanvasLines(mctx, `- ${s.label || ''}`, col1W - 24);
-        const vLines = wrapCanvasLines(mctx, s.value || 'Chưa có thông tin', col2W - 24);
+        const lLines = wrapCanvasLines(mctx, `- ${s.label || ''}`, col1W - 20);
+        const vLines = wrapCanvasLines(mctx, s.value || 'Chưa có thông tin', col2W - 20);
         mctx.font = fontBase;
-        const nLines = wrapCanvasLines(mctx, s.note || '', col3W - 24);
+        const nLines = wrapCanvasLines(mctx, s.note || '', col4W - 20);
         const maxLines = Math.max(lLines.length, vLines.length, nLines.length, 1);
         const h = Math.max(32, maxLines * lineH + 14);
         return { s, lLines, vLines, nLines, h };
       });
 
+      const firstIsGroup = specs.length > 0 && Boolean(specs[0].isGroupHeader);
       const topH = 38;
       const equipH = 40;
-      const colHeadH = 30;
+      const colHeadH = firstIsGroup ? 0 : 30;
       mctx.font = fontBase;
       const descLines = b.description ? wrapCanvasLines(mctx, `Ghi chú: ${b.description}`, W - 28) : [];
       const footerH = descLines.length ? descLines.length * 17 + 16 : 0;
@@ -1975,29 +2301,20 @@
       ctx.strokeStyle = '#cbd5e1';
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + W, y); ctx.stroke();
 
-      // 2. Equipment row (white bg, black bold text)
+      // 2. Equipment row (white bg, black bold text, spans cols 1-3; date in col 4)
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(x0, y, W, equipH);
       ctx.font = '800 15px "Segoe UI", Arial, sans-serif';
       ctx.fillStyle = '#0f172a';
       ctx.fillText(b.title || '', x0 + 12, y + equipH / 2);
 
-      // Qty pill inside col1+col2 right edge
-      const qtyTxt = `${b.quantity || '—'} ${b.unit || 'bộ'}`;
-      ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
-      const pillW = ctx.measureText(qtyTxt).width + 18;
-      const pillX = x0 + col1W + col2W - pillW - 10;
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(pillX, y + 9, pillW, 22);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.strokeRect(pillX, y + 9, pillW, 22);
-      ctx.fillStyle = '#0f172a';
-      ctx.textAlign = 'center';
-      ctx.fillText(qtyTxt, pillX + pillW / 2, y + equipH / 2);
-
-      // Date in col 3
+      // Divider before Date (col 4)
       ctx.strokeStyle = 'rgba(148,163,184,0.4)';
-      ctx.beginPath(); ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + equipH); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x0 + col1W + col2W + col3W, y); ctx.lineTo(x0 + col1W + col2W + col3W, y + equipH);
+      ctx.stroke();
+
+      // Date in col 4
       ctx.textAlign = 'right';
       ctx.font = '700 12.5px "Segoe UI", Arial, sans-serif';
       ctx.fillStyle = '#334155';
@@ -2010,25 +2327,90 @@
       ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + W, y); ctx.stroke();
       ctx.lineWidth = 1;
 
-      // 3. Column Header (SPECIFICATION | NOTE)
-      ctx.fillStyle = '#f1f5f9';
-      ctx.fillRect(x0, y, W, colHeadH);
-      ctx.font = '700 11.5px "Segoe UI", Arial, sans-serif';
-      ctx.fillStyle = '#475569';
-      ctx.textAlign = 'center';
-      ctx.fillText('SPECIFICATION', x0 + (col1W + col2W) / 2, y + colHeadH / 2);
-      ctx.fillText('NOTE', x0 + col1W + col2W + col3W / 2, y + colHeadH / 2);
-      ctx.strokeStyle = 'rgba(148,163,184,0.4)';
-      ctx.beginPath(); ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + colHeadH); ctx.stroke();
-      ctx.textAlign = 'left';
+      // 3. Column Header (SPECIFICATION | SỐ LƯỢNG | NOTE) — hidden when first spec row is a group header
+      if (colHeadH > 0) {
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fillRect(x0, y, W, colHeadH);
+        ctx.font = '700 11.5px "Segoe UI", Arial, sans-serif';
+        ctx.fillStyle = '#475569';
+        ctx.textAlign = 'center';
+        ctx.fillText('SPECIFICATION', x0 + (col1W + col2W) / 2, y + colHeadH / 2);
+        ctx.fillText('SỐ LƯỢNG', x0 + col1W + col2W + col3W / 2, y + colHeadH / 2);
+        ctx.fillText('NOTE', x0 + col1W + col2W + col3W + col4W / 2, y + colHeadH / 2);
+        ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+        ctx.beginPath();
+        ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + colHeadH);
+        ctx.moveTo(x0 + col1W + col2W + col3W, y); ctx.lineTo(x0 + col1W + col2W + col3W, y + colHeadH);
+        ctx.stroke();
+        ctx.textAlign = 'left';
 
-      y += colHeadH;
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + W, y); ctx.stroke();
+        y += colHeadH;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x0 + W, y); ctx.stroke();
+      }
 
       // 4. Spec Rows
       measuredRows.forEach((r, idx) => {
         const s = r.s;
+        if (s.isGroupHeader) {
+          const gh = r.groupH || 34;
+          const sh = r.h - gh;
+          ctx.fillStyle = '#e2e8f0';
+          ctx.fillRect(x0, y, W, gh);
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x0, y); ctx.lineTo(x0 + W, y);
+          ctx.moveTo(x0, y + gh); ctx.lineTo(x0 + W, y + gh);
+          ctx.stroke();
+          ctx.lineWidth = 1;
+
+          const hasRight = Boolean((s.qty || '').trim() || (s.note || '').trim());
+          if (hasRight) {
+            ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+            ctx.beginPath();
+            ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + gh);
+            ctx.moveTo(x0 + col1W + col2W + col3W, y); ctx.lineTo(x0 + col1W + col2W + col3W, y + gh);
+            ctx.stroke();
+          }
+          ctx.font = '800 14px "Segoe UI", Arial, sans-serif';
+          ctx.fillStyle = '#0f172a';
+          ctx.textAlign = 'left';
+          ctx.fillText(s.label || 'Loại sản phẩm', x0 + 12, y + gh / 2);
+          if ((s.qty || '').trim()) {
+            ctx.textAlign = 'center';
+            ctx.font = '700 13px "Segoe UI", Arial, sans-serif';
+            ctx.fillText(formatUnitLabel(s.qty), x0 + col1W + col2W + col3W / 2, y + gh / 2);
+          }
+          if ((s.note || '').trim()) {
+            ctx.textAlign = 'left';
+            ctx.font = fontBase;
+            ctx.fillStyle = '#334155';
+            ctx.fillText(s.note, x0 + col1W + col2W + col3W + 10, y + gh / 2);
+          }
+          ctx.textAlign = 'left';
+          y += gh;
+
+          // Sub-header row: SPECIFICATION | SỐ LƯỢNG | NOTE
+          ctx.fillStyle = '#f1f5f9';
+          ctx.fillRect(x0, y, W, sh);
+          ctx.font = '700 11.5px "Segoe UI", Arial, sans-serif';
+          ctx.fillStyle = '#475569';
+          ctx.textAlign = 'center';
+          ctx.fillText('SPECIFICATION', x0 + (col1W + col2W) / 2, y + sh / 2);
+          ctx.fillText('SỐ LƯỢNG', x0 + col1W + col2W + col3W / 2, y + sh / 2);
+          ctx.fillText('NOTE', x0 + col1W + col2W + col3W + col4W / 2, y + sh / 2);
+          ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+          ctx.beginPath();
+          ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + sh);
+          ctx.moveTo(x0 + col1W + col2W + col3W, y); ctx.lineTo(x0 + col1W + col2W + col3W, y + sh);
+          ctx.stroke();
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.beginPath(); ctx.moveTo(x0, y + sh); ctx.lineTo(x0 + W, y + sh); ctx.stroke();
+          ctx.textAlign = 'left';
+          y += sh;
+          return;
+        }
         const isCap = isCapacitySpecRow(s);
         const capCol = getRowCapColor(s, b.designType);
         const dtInfo = getDesignTypeInfo(capCol);
@@ -2059,11 +2441,12 @@
           ctx.fillRect(x0, y, 4, r.h);
         }
 
-        // Subtle vertical lines
+        // Subtle vertical lines (4 columns)
         ctx.strokeStyle = 'rgba(148,163,184,0.35)';
         ctx.beginPath();
         ctx.moveTo(x0 + col1W, y); ctx.lineTo(x0 + col1W, y + r.h);
         ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + r.h);
+        ctx.moveTo(x0 + col1W + col2W + col3W, y); ctx.lineTo(x0 + col1W + col2W + col3W, y + r.h);
         ctx.stroke();
 
         // Draw wrapped texts vertically centered
@@ -2079,9 +2462,13 @@
           }
         };
 
-        drawCenteredLines(r.lLines, x0 + 12, 'left', fontBold, fg);
+        drawCenteredLines(r.lLines, x0 + 10, 'left', fontBold, fg);
         drawCenteredLines(r.vLines, x0 + col1W + col2W / 2, 'center', fontBold, isMissing ? '#dc2626' : fg);
-        drawCenteredLines(r.nLines, x0 + col1W + col2W + 12, 'left', fontBase, isMissing || isCap || s.highlight ? fg : '#475569');
+        const rowQtyDisplay = (s.qty || '').trim() || (isCap ? String(b.quantity || '—') : '');
+        if (rowQtyDisplay) {
+          drawCenteredLines([rowQtyDisplay], x0 + col1W + col2W + col3W / 2, 'center', '800 13.5px "Segoe UI", Arial, sans-serif', fg);
+        }
+        drawCenteredLines(r.nLines, x0 + col1W + col2W + col3W + 10, 'left', fontBase, isMissing || isCap || s.highlight ? fg : '#475569');
         ctx.textAlign = 'left';
 
         y += r.h;
@@ -2386,13 +2773,32 @@
         (s.value || '').length > 26 ||
         (s.note || '').length > 24
     );
-    const tblW = needsWiderExcel ? 840 : 700;
-    const col1W = needsWiderExcel ? 276 : 230;
-    const col2W = needsWiderExcel ? 300 : 250;
-    const col3W = needsWiderExcel ? 264 : 220;
+    const tblW = needsWiderExcel ? 840 : 720;
+    const col3W = 66;
+    const col1W = needsWiderExcel ? 265 : 225;
+    const col2W = needsWiderExcel ? 275 : 235;
+    const col4W = tblW - col1W - col2W - col3W;
 
     const rows = specs
       .map((s, idx) => {
+        if (s.isGroupHeader) {
+          const hasRight = Boolean((s.qty || '').trim() || (s.note || '').trim());
+          const groupRow = !hasRight
+            ? `<tr><td colspan="4" style="background:#E2E8F0;color:#0F172A;font-weight:bold;font-size:11pt;border:1px solid #94A3B8;padding:8px 10px;">${esc(s.label || 'Loại sản phẩm')}</td></tr>`
+            : `
+            <tr>
+              <td colspan="2" style="background:#E2E8F0;color:#0F172A;font-weight:bold;font-size:11pt;border:1px solid #94A3B8;padding:8px 10px;">${esc(s.label || 'Loại sản phẩm')}</td>
+              <td style="background:#E2E8F0;color:#0F172A;text-align:center;font-weight:bold;border:1px solid #94A3B8;padding:8px 6px;">${(s.qty || '').trim() ? esc(formatUnitLabel(s.qty)) : ''}</td>
+              <td style="background:#E2E8F0;color:#334155;border:1px solid #94A3B8;padding:8px 10px;">${esc(s.note || '')}</td>
+            </tr>`;
+          const subHeader = `
+            <tr>
+              <th colspan="2" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SPECIFICATION</th>
+              <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SỐ LƯỢNG</th>
+              <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">NOTE</th>
+            </tr>`;
+          return groupRow + subHeader;
+        }
         const isCap = isCapacitySpecRow(s);
         const capCol = getRowCapColor(s, b.designType);
         const rowDt = getDesignTypeInfo(capCol);
@@ -2407,6 +2813,7 @@
           <tr>
             <td style="${bg}font-weight:bold;border:1px solid #CBD5E1;padding:7px 10px;white-space:normal;word-wrap:break-word;">- ${esc(s.label)}</td>
             <td style="${bg}text-align:center;font-weight:bold;border:1px solid #CBD5E1;padding:7px 10px;white-space:normal;word-wrap:break-word;">${esc(s.value)}</td>
+            <td style="${bg}text-align:center;font-weight:bold;border:1px solid #CBD5E1;padding:7px 10px;">${(s.qty || '').trim() ? esc(s.qty) : isCap ? esc(b.quantity || '—') : ''}</td>
             <td style="${bg}border:1px solid #CBD5E1;padding:7px 10px;white-space:normal;word-wrap:break-word;">${esc(s.note || '')}</td>
           </tr>`;
       })
@@ -2417,23 +2824,32 @@
       <head><meta charset="UTF-8" /></head>
       <body>
         <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10.5pt;width:${tblW}px;table-layout:fixed;">
+          <colgroup>
+            <col style="width:${col1W}px" />
+            <col style="width:${col2W}px" />
+            <col style="width:${col3W}px" />
+            <col style="width:${col4W}px" />
+          </colgroup>
           <tr>
             <td style="font-weight:bold;color:#0F172A;border:1px solid #CBD5E1;background:#F8FAFC;padding:7px 10px;width:${col1W}px;"><span style="color:#475569;font-size:10pt;">Khách hàng:</span> &nbsp;<span style="font-size:11.5pt;">${esc(c.company || '—')}</span>${(b.projectName || '').trim() ? '<br/><span style="color:#475569;font-size:9pt;font-weight:normal;">Dự án: <b>' + esc(b.projectName) + '</b></span>' : ''}</td>
-            <td style="font-size:9.5pt;font-weight:bold;color:#0F172A;border:1px solid #CBD5E1;background:#F8FAFC;padding:7px 10px;width:${col2W}px;"><span style="color:#475569;font-size:10pt;">Liên hệ:</span> &nbsp;${esc(b.contactInfo || '')}</td>
-            <td style="text-align:right;font-family:Consolas,monospace;font-size:10pt;font-weight:bold;color:#1D4ED8;border:1px solid #CBD5E1;background:#F8FAFC;padding:7px 10px;width:${col3W}px;">${esc(b.code)}</td>
+            <td colspan="2" style="font-size:9.5pt;font-weight:bold;color:#0F172A;border:1px solid #CBD5E1;background:#F8FAFC;padding:7px 10px;width:${col2W + col3W}px;"><span style="color:#475569;font-size:10pt;">Liên hệ:</span> &nbsp;${esc(b.contactInfo || '')}</td>
+            <td style="text-align:right;font-family:Consolas,monospace;font-size:10pt;font-weight:bold;color:#1D4ED8;border:1px solid #CBD5E1;background:#F8FAFC;padding:7px 10px;width:${col4W}px;">${esc(b.code)}</td>
           </tr>
           <tr>
-            <td colspan="2" style="background:#FFFFFF;color:#0F172A;font-weight:bold;font-size:12pt;padding:8px 10px;border:1px solid #CBD5E1;">
-              ${esc(b.title)} &nbsp; (${esc(b.quantity || '—')} ${esc(b.unit || 'bộ')})
-            </td>
+            <td colspan="3" style="background:#FFFFFF;color:#0F172A;font-weight:bold;font-size:12pt;padding:8px 10px;border:1px solid #CBD5E1;">${esc(b.title)}</td>
             <td style="background:#FFFFFF;color:#334155;text-align:right;font-weight:bold;padding:8px 10px;border:1px solid #CBD5E1;">${formatDate(b.receivedDate)}${b.headerNote ? '<br/><span style="font-weight:normal;font-size:9pt;">' + esc(b.headerNote) + '</span>' : ''}</td>
           </tr>
-          <tr>
+          ${
+            specs.length > 0 && specs[0].isGroupHeader
+              ? ''
+              : `<tr>
             <th colspan="2" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SPECIFICATION</th>
+            <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SỐ LƯỢNG</th>
             <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">NOTE</th>
-          </tr>
+          </tr>`
+          }
           ${rows}
-          ${b.description ? `<tr><td colspan="3" style="border:1px solid #CBD5E1;background:#F8FAFC;padding:8px 10px;font-size:9.5pt;"><b>Ghi chú:</b> ${esc(b.description)}</td></tr>` : ''}
+          ${b.description ? `<tr><td colspan="4" style="border:1px solid #CBD5E1;background:#F8FAFC;padding:8px 10px;font-size:9.5pt;"><b>Ghi chú:</b> ${esc(b.description)}</td></tr>` : ''}
         </table>
       </body>
       </html>`;
@@ -2969,29 +3385,47 @@
         if (state.formSpecs[idx]) {
           state.formSpecs[idx][field] = e.target.value;
           e.target.classList.remove('field-invalid');
+          if (field === 'qty' && isCapacitySpecRow(state.formSpecs[idx])) {
+            const firstCapIdx = state.formSpecs.findIndex((x) => isCapacitySpecRow(x));
+            if (idx === firstCapIdx) $('#briefQty').value = e.target.value;
+          }
           const tr = e.target.closest('tr');
           if (tr) {
             const s = state.formSpecs[idx];
-            const isCap = isCapacitySpecRow(s);
-            const capCol = getRowCapColor(s);
-            const isMissing = !(s.label || '').trim() || !(s.value || '').trim();
-            tr.classList.toggle('row-missing', isMissing);
-            if (isCap) {
-              tr.classList.remove('row-cap-da_co', 'row-cap-thiet_ke', 'row-cap-dac_biet');
-              if (!isMissing) tr.classList.add(`row-cap-${capCol}`);
+            if (s.isGroupHeader) {
+              const isMissing = !(s.label || '').trim();
+              tr.classList.toggle('row-missing', isMissing);
+              tr.classList.toggle('row-group-header', !isMissing);
             } else {
-              // In Mode B (Clone & Edit), auto-mark modified value rows in light brown
-              if (field === 'value' && state.formCloneBaseline && idx < state.formCloneBaseline.length) {
-                const changed = (s.value || '').trim() !== state.formCloneBaseline[idx];
-                s.highlight = changed;
-                const cb = tr.querySelector('[data-spec-highlight]');
-                if (cb) cb.checked = changed;
+              const isCap = isCapacitySpecRow(s);
+              const capCol = getRowCapColor(s);
+              const isMissing = !(s.label || '').trim() || !(s.value || '').trim();
+              tr.classList.toggle('row-missing', isMissing);
+              if (isCap) {
+                tr.classList.remove('row-cap-da_co', 'row-cap-thiet_ke', 'row-cap-dac_biet');
+                if (!isMissing) tr.classList.add(`row-cap-${capCol}`);
+              } else {
+                if (field === 'value' && state.formCloneBaseline && idx < state.formCloneBaseline.length) {
+                  const changed = (s.value || '').trim() !== state.formCloneBaseline[idx];
+                  s.highlight = changed;
+                  const cb = tr.querySelector('[data-spec-highlight]');
+                  if (cb) cb.checked = changed;
+                }
+                tr.classList.toggle('row-highlight', !isMissing && Boolean(s.highlight));
               }
-              tr.classList.toggle('row-highlight', !isMissing && Boolean(s.highlight));
             }
           }
           updateFormCompletenessIndicator(false);
         }
+      } else if (e.target.matches('#briefQty')) {
+        e.target.classList.remove('field-invalid');
+        const firstCapIdx = state.formSpecs.findIndex((x) => isCapacitySpecRow(x));
+        if (firstCapIdx >= 0) {
+          state.formSpecs[firstCapIdx].qty = e.target.value;
+          const qtyInp = document.querySelector(`#specRowsBody input[data-spec-field="qty"][data-spec-idx="${firstCapIdx}"]`);
+          if (qtyInp) qtyInp.value = e.target.value;
+        }
+        updateFormCompletenessIndicator(false);
       } else if (e.target.matches('#briefTitle')) {
         e.target.classList.remove('field-invalid');
         syncRoomSizeRowForEquipType();
@@ -3111,6 +3545,20 @@
         addCustomOptionalSpec();
       }
     });
+
+    $('#btnAddGroupRow').onclick = () => {
+      state.formSpecs.push({
+        key: QLKHDB.uid('grp'),
+        isGroupHeader: true,
+        label: '',
+        value: '',
+        qty: '',
+        note: '',
+        highlight: false,
+      });
+      renderSpecEditorRows();
+      updateFormCompletenessIndicator(false);
+    };
 
     $('#btnAddSpecRow').onclick = () => {
       state.formSpecs.push({
@@ -3259,6 +3707,8 @@
       }
     });
 
+    $('#btnBriefViewCards').onclick = () => setBriefViewMode('cards');
+    $('#btnBriefViewTable').onclick = () => setBriefViewMode('table');
     $('#briefSearch').addEventListener('input', renderBriefsList);
     $('#briefFilterCap').addEventListener('input', renderBriefsList);
     $('#briefFilterEquip').addEventListener('change', renderBriefsList);
@@ -3266,6 +3716,24 @@
     $('#briefFilterStatus').addEventListener('change', renderBriefsList);
     $('#briefFilterCustomer').addEventListener('change', renderBriefsList);
     $('#briefFilterPriority').addEventListener('change', renderBriefsList);
+    $('#briefFilterDateFrom').addEventListener('change', renderBriefsList);
+    $('#briefFilterDateTo').addEventListener('change', renderBriefsList);
+    $('#briefFilterMonth').addEventListener('change', renderBriefsList);
+    $('#briefFilterYear').addEventListener('change', renderBriefsList);
+    $('#btnResetBriefFilters').onclick = () => {
+      $('#briefSearch').value = '';
+      $('#briefFilterCap').value = '';
+      $('#briefFilterEquip').value = '';
+      $('#briefFilterRef').value = '';
+      $('#briefFilterStatus').value = '';
+      $('#briefFilterCustomer').value = '';
+      $('#briefFilterPriority').value = '';
+      $('#briefFilterDateFrom').value = '';
+      $('#briefFilterDateTo').value = '';
+      $('#briefFilterMonth').value = '';
+      $('#briefFilterYear').value = '';
+      renderBriefsList();
+    };
     $('#projectSearch').addEventListener('input', renderProjectsList);
     $('#customerSearch').addEventListener('input', renderCustomersList);
 
