@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>H-Design QLKH — Quản lý Khách hàng &amp; Phiếu Xác Nhận Thiết Kế</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Topbar -->
+    <header class="mobile-topbar">
+      <button class="icon-btn" id="btnToggleSidebar" aria-label="Mở menu">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="mobile-brand">H-Design <span>QLKH</span></div>
+      <button class="btn btn-primary btn-sm" id="btnMobileNewBrief">+ Phiếu mới</button>
+    </header>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+            <path d="M2 17l10 5 10-5"></path>
+            <path d="M2 12l10 5 10-5"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">H-Design QLKH</div>
+          <div class="brand-sub">Thiết kế Lạnh &amp; Cơ khí</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          </svg>
+          <span>Tổng quan</span>
+        </button>
+
+        <button class="nav-item" data-view="briefs">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+            <polyline points="10 9 9 9 8 9"></polyline>
+          </svg>
+          <span>Phiếu yêu cầu thiết kế</span>
+          <span class="nav-badge" id="badgeBriefCount">0</span>
+        </button>
+
+        <button class="nav-item" data-view="projects">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>Dự án / Đơn hàng</span>
+          <span class="nav-badge" id="badgeProjectCount">0</span>
+        </button>
+
+        <button class="nav-item" data-view="customers">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>Khách hàng (Cty)</span>
+          <span class="nav-badge" id="badgeCustomerCount">0</span>
+        </button>
+
+        <button class="nav-item" id="btnOpenCompanyProfile">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>Thông tin đơn vị thiết kế</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="cloud-sync-widget cloud-offline" id="btnCloudSync" title="Cài đặt & Đồng bộ Google Sheet">
+          <span class="cloud-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+            </svg>
+          </span>
+          <span class="cloud-status-title" id="cloudStatusTitle">Not Synced</span>
+          <span class="cloud-dot" aria-hidden="true"></span>
+        </button>
+
+        <div class="storage-info" id="storageInfo">Lưu cục bộ (IndexedDB)</div>
+        <div class="sidebar-actions">
+          <button class="btn btn-outline btn-sm" id="btnExportBackup" title="Tải xuống toàn bộ dữ liệu và file đính kèm">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            Sao lưu
+          </button>
+          <button class="btn btn-outline btn-sm" id="btnImportBackup" title="Khôi phục từ file sao lưu JSON">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            Khôi phục
+          </button>
+          <input type="file" id="inputImportBackup" accept=".json" hidden />
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- VIEW: DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div class="page-header">
+          <div>
+            <h1>Tổng quan công việc</h1>
+            <p class="subtitle">Quản lý khách hàng và phiếu xác nhận thông số kỹ thuật (Specification) gửi khách hàng</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-outline" id="btnDashNewCustomer">+ Thêm khách hàng</button>
+            <button class="btn btn-primary" id="btnDashNewBrief">+ Tạo phiếu yêu cầu</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="dashboardStats"></div>
+
+        <div class="dashboard-grid">
+          <div class="card">
+            <div class="card-header">
+              <h2>Phiếu yêu cầu đang xử lý / sắp đến hạn</h2>
+              <button class="btn-link" data-goto="briefs">Xem tất cả →</button>
+            </div>
+            <div id="dashboardActiveBriefs" class="list-stack"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Khách hàng (Cty) gần đây</h2>
+              <button class="btn-link" data-goto="customers">Xem tất cả →</button>
+            </div>
+            <div id="dashboardRecentCustomers" class="list-stack"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: BRIEFS -->
+      <section class="view" id="view-briefs">
+        <div class="page-header">
+          <div>
+            <h1>Phiếu xác nhận yêu cầu thiết kế</h1>
+            <p class="subtitle">Kiểm soát đầy đủ thông số kỹ thuật trước khi xuất phiếu xác nhận PDF / Excel gửi khách hàng</p>
+          </div>
+          <div class="header-actions">
+            <input type="month" id="exportMonthInput" class="select-input" title="Chọn tháng cần xuất tổng hợp (để trống để xuất tất cả đang lọc)" />
+            <button class="btn btn-outline" id="btnExportMonthlyExcel" title="Xuất bảng tổng hợp Excel danh sách phiếu">📊 Xuất tổng hợp Excel</button>
+            <button class="btn btn-primary" id="btnNewBrief">+ Tạo phiếu mới</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="briefSearch" placeholder="Tra cứu nhanh nhiều từ khóa (VD: 55 NH3, 80 Epoxy, Maer, ĐLSG)..." />
+          </div>
+          <input type="number" step="any" min="0" id="briefFilterCap" class="select-input" style="width:148px" placeholder="CS ~kW (±15%)" title="Nhập công suất kW cần tìm — tự động lọc các mẫu trong dải ±15%" />
+          <select id="briefFilterEquip" class="select-input">
+            <option value="">Tất cả chủng loại</option>
+            <option value="Dàn lạnh">Dàn lạnh</option>
+            <option value="FCU">FCU</option>
+            <option value="Đông gió thổi thẳng">Đông gió thổi thẳng</option>
+            <option value="Đông gió thổi nóc">Đông gió thổi nóc</option>
+            <option value="Đông gió dạng treo">Đông gió dạng treo</option>
+          </select>
+          <select id="briefFilterRef" class="select-input">
+            <option value="">Tất cả môi chất</option>
+            <option value="NH3">NH3</option>
+            <option value="R404A">R404A</option>
+            <option value="R507A">R507A</option>
+            <option value="R22">R22</option>
+            <option value="CO2">CO2</option>
+            <option value="Glycol">Glycol</option>
+          </select>
+          <select id="briefFilterStatus" class="select-input">
+            <option value="">Tất cả trạng thái</option>
+            <option value="tiep_nhan">Tiếp nhận</option>
+            <option value="dang_thiet_ke">Đang thiết kế</option>
+            <option value="cho_duyet">Chờ khách xác nhận</option>
+            <option value="chinh_sua">Chỉnh sửa</option>
+            <option value="hoan_thanh">Hoàn thành</option>
+            <option value="tam_dung">Tạm dừng</option>
+          </select>
+          <select id="briefFilterCustomer" class="select-input">
+            <option value="">Tất cả Cty</option>
+          </select>
+          <select id="briefFilterPriority" class="select-input">
+            <option value="">Mọi ưu tiên</option>
+            <option value="khan_cap">Khẩn cấp</option>
+            <option value="cao">Cao</option>
+            <option value="trung_binh">Trung bình</option>
+            <option value="thap">Thấp</option>
+          </select>
+        </div>
+
+        <div id="briefsList" class="briefs-grid"></div>
+      </section>
+
+      <!-- VIEW: PROJECTS (GOM NHÓM NHIỀU THIẾT BỊ TRONG 1 DỰ ÁN / ĐƠN HÀNG) -->
+      <section class="view" id="view-projects">
+        <div class="page-header">
+          <div>
+            <h1>Dự án / Đơn hàng nhiều thiết bị</h1>
+            <p class="subtitle">Gom nhóm các thiết bị theo từng dự án của khách hàng và xuất chung bộ hồ sơ Excel</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btnProjectNewBrief">+ Tạo phiếu thiết bị mới</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="projectSearch" placeholder="Tìm theo tên dự án, công ty khách hàng, thiết bị..." />
+          </div>
+        </div>
+
+        <div id="projectsList" class="projects-stack"></div>
+      </section>
+
+      <!-- VIEW: CUSTOMERS -->
+      <section class="view" id="view-customers">
+        <div class="page-header">
+          <div>
+            <h1>Danh sách khách hàng (Cty)</h1>
+            <p class="subtitle">Quản lý thông tin công ty, người đại diện và lịch sử phiếu yêu cầu thiết kế</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-primary" id="btnNewCustomer">+ Thêm khách hàng</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="text" id="customerSearch" placeholder="Tìm theo tên Cty, viết tắt (ĐLSG...), người liên hệ, SĐT..." />
+          </div>
+        </div>
+
+        <div id="customersList" class="customers-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: BACKUP & EXPORT OPTIONS (JSON / NOTEBOOKLM MD / PDF / EXCEL) -->
+  <div class="modal-overlay" id="modalBackupExport" aria-hidden="true">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2>Sao lưu &amp; Xuất dữ liệu</h2>
+        <button class="icon-btn modal-close" data-close="modalBackupExport" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="subtitle" style="margin:0 0 14px">Chọn định dạng muốn xuất toàn bộ dữ liệu Khách hàng &amp; Phiếu yêu cầu:</p>
+        <div class="export-options-grid">
+          <button type="button" class="export-opt-card" id="btnBackupJson">
+            <div class="export-opt-icon">💾</div>
+            <div class="export-opt-text">
+              <div class="export-opt-title">Sao lưu chuẩn phần mềm (.JSON)</div>
+              <div class="export-opt-desc">Dùng để <strong>Khôi phục</strong> lại toàn bộ dữ liệu vào H-Design QLKH.</div>
+            </div>
+          </button>
+
+          <button type="button" class="export-opt-card accent-nlm" id="btnBackupNotebookMd">
+            <div class="export-opt-icon">🤖</div>
+            <div class="export-opt-text">
+              <div class="export-opt-title">Nạp vào NotebookLM (.MD — Khuyên dùng)</div>
+              <div class="export-opt-desc">Cấu trúc rõ ràng từng khách hàng, thói quen đặt hàng &amp; bảng thông số để AI tra cứu chính xác nhất.</div>
+            </div>
+          </button>
+
+          <button type="button" class="export-opt-card" id="btnBackupNotebookPdf">
+            <div class="export-opt-icon">📄</div>
+            <div class="export-opt-text">
+              <div class="export-opt-title">Xuất hồ sơ tổng hợp (.PDF / In)</div>
+              <div class="export-opt-desc">Mở hộp thoại in chọn <strong>Save as PDF</strong> để lưu hồ sơ hoặc nạp vào NotebookLM.</div>
+            </div>
+          </button>
+
+          <button type="button" class="export-opt-card" id="btnBackupFullExcel">
+            <div class="export-opt-icon">📊</div>
+            <div class="export-opt-text">
+              <div class="export-opt-title">Xuất toàn bộ dữ liệu (.XLS Excel)</div>
+              <div class="export-opt-desc">Xuất đầy đủ bảng Khách hàng &amp; tất cả Phiếu yêu cầu kèm toàn bộ thông số kỹ thuật.</div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: GOOGLE SHEET CLOUD SYNC -->
+  <div class="modal-overlay" id="modalCloudSync" aria-hidden="true">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2>☁ Đồng bộ dữ liệu Google Sheet</h2>
+        <button class="icon-btn modal-close" data-close="modalCloudSync" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="formCloudSync" class="modal-body">
+        <div id="cloudModalStatusBanner" class="validation-banner" style="display:none"></div>
+
+        <div class="form-group">
+          <label for="cloudWebAppUrl">URL Web App (Google Apps Script) <span class="req">*</span></label>
+          <input type="url" id="cloudWebAppUrl" placeholder="https://script.google.com/macros/s/AKfycb.../exec" />
+        </div>
+        <div class="form-group">
+          <label for="cloudToken">Mã bảo mật (Token — để trống nếu không đặt trong Code.gs)</label>
+          <input type="password" id="cloudToken" placeholder="Tùy chọn (khớp với SECRET_TOKEN trong file google-sheet-code.gs)" />
+        </div>
+
+        <div class="cloud-guide-box">
+          <strong>Hướng dẫn nhanh (chỉ làm 1 lần):</strong>
+          <ol>
+            <li>Tạo 1 file <strong>Google Sheet</strong> mới trên Google Drive của bạn.</li>
+            <li>Chọn <strong>Tiện ích mở rộng (Extensions) → Apps Script</strong>.</li>
+            <li>Mở file <code>google-sheet-code.gs</code> trong thư mục <code>QLKH</code>, copy toàn bộ dán vào <code>Code.gs</code> rồi lưu lại.</li>
+            <li>Bấm <strong>Triển khai (Deploy) → Tùy chọn triển khai mới → Ứng dụng web</strong> (Thực thi: <em>Tôi</em>, Quyền truy cập: <em>Bất kỳ ai</em>).</li>
+            <li>Copy đường link <code>.../exec</code> dán vào ô trên rồi bấm <strong>Lưu &amp; Kết nối</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="modal-footer" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn btn-outline btn-sm" id="btnCloudPull">⬇ Tải từ Sheet về</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnCloudPush">⬆ Đẩy dữ liệu lên Sheet</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button type="button" class="btn btn-outline" data-close="modalCloudSync">Đóng</button>
+            <button type="submit" class="btn btn-primary">Lưu &amp; Kết nối</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: COMPANY PROFILE (HEADER PHIẾU XÁC NHẬN) -->
+  <div class="modal-overlay" id="modalCompanyProfile" aria-hidden="true">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2>Thông tin đơn vị thiết kế (In trên tiêu đề phiếu)</h2>
+        <button class="icon-btn modal-close" data-close="modalCompanyProfile" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="formCompanyProfile" class="modal-body">
+        <div class="form-grid-2">
+          <div class="form-group span-2">
+            <label for="profName">Tên công ty / Đơn vị thiết kế <span class="req">*</span></label>
+            <input type="text" id="profName" required placeholder="VD: H-DESIGN ENGINEERING SOLUTION" />
+          </div>
+          <div class="form-group span-2">
+            <label for="profTagline">Slogan / Chuyên ngành</label>
+            <input type="text" id="profTagline" placeholder="VD: Giải pháp Thiết kế Hệ thống Lạnh &amp; Cơ khí Công nghiệp" />
+          </div>
+          <div class="form-group">
+            <label for="profEngineer">Kỹ sư lập phiếu mặc định <span class="req">*</span></label>
+            <input type="text" id="profEngineer" required placeholder="VD: KS. Nguyễn Huy" />
+          </div>
+          <div class="form-group">
+            <label for="profPhone">Hotline / SĐT liên hệ <span class="req">*</span></label>
+            <input type="text" id="profPhone" required placeholder="VD: 0900 000 000" />
+          </div>
+          <div class="form-group">
+            <label for="profEmail">Email</label>
+            <input type="email" id="profEmail" placeholder="VD: design@h-design.vn" />
+          </div>
+          <div class="form-group">
+            <label for="profAddress">Địa chỉ văn phòng</label>
+            <input type="text" id="profAddress" placeholder="VD: TP. Hồ Chí Minh, Việt Nam" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalCompanyProfile">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thông tin đơn vị</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOMER FORM -->
+  <div class="modal-overlay" id="modalCustomer" aria-hidden="true">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="modalCustomerTitle">Thêm khách hàng mới</h2>
+        <button class="icon-btn modal-close" data-close="modalCustomer" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="formCustomer" class="modal-body">
+        <input type="hidden" id="custId" />
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="custCompany">Tên Cty / Tên viết tắt <span class="req">*</span></label>
+            <input type="text" id="custCompany" required placeholder="VD: ĐLSG — Công ty Điện Lạnh Sài Gòn" />
+          </div>
+          <div class="form-group">
+            <label for="custName">Người đại diện / Liên hệ <span class="req">*</span></label>
+            <input type="text" id="custName" required placeholder="VD: Anh Hùng — Phòng Kỹ thuật" />
+          </div>
+          <div class="form-group">
+            <label for="custPhone">Số điện thoại / Zalo <span class="req">*</span></label>
+            <input type="tel" id="custPhone" required placeholder="VD: 0912 345 678" />
+          </div>
+          <div class="form-group">
+            <label for="custEmail">Email</label>
+            <input type="email" id="custEmail" placeholder="VD: kythuat@dlsg.vn" />
+          </div>
+          <div class="form-group">
+            <label for="custIndustry">Lĩnh vực</label>
+            <input type="text" id="custIndustry" list="dl_cust_industry" placeholder="VD: Kho lạnh, Thủy sản, Thực phẩm..." />
+          </div>
+          <div class="form-group">
+            <label for="custAddress">Địa chỉ công ty / nhà máy</label>
+            <input type="text" id="custAddress" list="dl_cust_address" placeholder="VD: KCN Tân Bình, TP. Hồ Chí Minh" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="custNotes">Ghi chú khách hàng</label>
+          <textarea id="custNotes" rows="3" placeholder="VD: Thường dùng quạt Maer, ống Inox 304, yêu cầu xuất bản vẽ PDF + 3D STEP..."></textarea>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalCustomer">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu khách hàng</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CUSTOMER DETAIL -->
+  <div class="modal-overlay" id="modalCustomerDetail" aria-hidden="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="custDetailTitle">Hồ sơ khách hàng</h2>
+        <button class="icon-btn modal-close" data-close="modalCustomerDetail" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body" id="custDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: BRIEF FORM (BẮT BUỘC ĐẦY ĐỦ THÔNG TIN ĐỂ RA PHIẾU CHÍNH THỨC) -->
+  <div class="modal-overlay" id="modalBrief" aria-hidden="true">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div class="detail-header-title">
+          <h2 id="modalBriefTitle">Tạo phiếu yêu cầu thiết kế</h2>
+          <span class="completeness-pill" id="formCompletenessPill">Đang kiểm tra...</span>
+        </div>
+        <button class="icon-btn modal-close" data-close="modalBrief" aria-label="Đóng">&times;</button>
+      </div>
+      <form id="formBrief" class="modal-body" novalidate>
+        <input type="hidden" id="briefId" />
+
+        <div id="formValidationAlert" class="validation-banner" style="display:none"></div>
+        <div id="customerHabitBanner" class="habit-banner" style="display:none"></div>
+
+        <div class="form-section-title">1. Thông tin chung &amp; Mẫu dòng sản phẩm</div>
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="briefTemplate">Mẫu phiếu (Dòng sản phẩm)</label>
+            <select id="briefTemplate">
+              <option value="dan_lanh_dong_gio">Dàn lạnh / FCU / Đông gió</option>
+              <option value="dan_ngung">Dàn ngưng bay hơi / Giải nhiệt gió</option>
+              <option value="cum_may">Cụm máy nén dàn ngưng</option>
+              <option value="cap_dong_iqf">Tủ đông tiếp xúc / Băng chuyền IQF</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="briefCustomerId">Cty / Khách hàng <span class="req">*</span></label>
+            <div class="input-with-btn">
+              <select id="briefCustomerId" required></select>
+              <button type="button" class="btn btn-outline btn-sm" id="btnQuickAddCustomer" title="Thêm nhanh Cty mới">+</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="briefTitle">Tên thiết bị / Chủng loại <span class="req">*</span></label>
+            <input type="text" id="briefTitle" required list="listEquipTypes" placeholder="VD: Đông gió thổi thẳng" />
+          </div>
+          <div class="form-group">
+            <label for="briefProjectName">Tên dự án / Công trình (tùy chọn)</label>
+            <input type="text" id="briefProjectName" list="dl_brief_project" placeholder="VD: Kho đông số 2 (dùng để gom nhiều thiết bị)" />
+          </div>
+
+          <div class="form-group">
+            <label for="briefQty">Số lượng <span class="req">*</span></label>
+            <input type="text" id="briefQty" required placeholder="VD: 2" value="1" />
+          </div>
+          <div class="form-group">
+            <label for="briefUnit">Đơn vị tính <span class="req">*</span></label>
+            <input type="text" id="briefUnit" required list="listUnits" placeholder="VD: bộ" value="bộ" />
+          </div>
+          <div class="form-group">
+            <label for="briefRevision">Phiên bản phiếu (Revision)</label>
+            <input type="text" id="briefRevision" value="Rev. 01" placeholder="VD: Rev. 01" />
+          </div>
+
+          <div class="form-group">
+            <label for="briefReceivedDate">Ngày lập phiếu <span class="req">*</span></label>
+            <input type="date" id="briefReceivedDate" required />
+          </div>
+          <div class="form-group">
+            <label for="briefDeadline">Hạn bàn giao (Deadline) <span class="req">*</span></label>
+            <input type="date" id="briefDeadline" required />
+          </div>
+          <div class="form-group">
+            <label for="briefPreparedBy">Người lập phiếu / Kỹ sư phụ trách <span class="req">*</span></label>
+            <input type="text" id="briefPreparedBy" required list="dl_brief_engineer" placeholder="VD: KS. Nguyễn Huy" />
+          </div>
+          <div class="form-group">
+            <label for="briefStatus">Trạng thái</label>
+            <select id="briefStatus">
+              <option value="tiep_nhan">Tiếp nhận</option>
+              <option value="dang_thiet_ke">Đang thiết kế</option>
+              <option value="cho_duyet">Chờ khách xác nhận</option>
+              <option value="chinh_sua">Chỉnh sửa</option>
+              <option value="hoan_thanh">Hoàn thành</option>
+              <option value="tam_dung">Tạm dừng</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="briefPriority">Độ ưu tiên</label>
+            <select id="briefPriority">
+              <option value="thap">Thấp</option>
+              <option value="trung_binh" selected>Trung bình</option>
+              <option value="cao">Cao</option>
+              <option value="khan_cap">Khẩn cấp</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="briefContactInfo">Người liên hệ trên phiếu (để trống nếu chưa cần)</label>
+            <input type="text" id="briefContactInfo" list="dl_brief_contact" placeholder="VD: Anh Hùng — 0909 123 456" />
+          </div>
+          <div class="form-group">
+            <label for="briefHeaderNote">Ghi chú tiêu đề thiết bị (Note)</label>
+            <input type="text" id="briefHeaderNote" list="dl_brief_headernote" placeholder="VD: Lắp đặt ngoài xưởng, vận hành 24/7..." />
+          </div>
+          <div class="form-group span-2">
+            <label for="briefCadFolder">Đường dẫn thư mục bản vẽ CAD (tùy chọn)</label>
+            <input type="text" id="briefCadFolder" list="dl_brief_cadfolder" placeholder="VD: G:\BanVe\DLSG\DongGio_55kW_NH3" />
+          </div>
+        </div>
+
+        <div class="form-section-title" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <span>2. Bảng thông số kỹ thuật (Specification)</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-outline btn-sm" id="btnToggleOptionalSpecs">+ Chọn thông số tùy chọn</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnAddSpecRow">+ Thêm dòng trống</button>
+          </div>
+        </div>
+
+        <div class="optional-specs-drawer" id="optionalSpecsDrawer">
+          <div class="optional-specs-head">
+            <span>Nhấn vào thông số bên dưới để đưa vào bảng (hoặc tự tạo mới để dùng cho các phiếu sau):</span>
+            <div class="optional-custom-add">
+              <input type="text" id="inputCustomOptionalSpec" placeholder="Tên thông số mới (VD: Độ dày cách nhiệt)..." />
+              <button type="button" class="btn btn-primary btn-sm" id="btnSaveCustomOptionalSpec">+ Lưu &amp; Thêm</button>
+            </div>
+          </div>
+          <div class="optional-specs-chips" id="optionalSpecsChips"></div>
+        </div>
+
+        <div class="spec-sheet-editor-wrap">
+          <table class="spec-editor-table">
+            <thead>
+              <tr>
+                <th style="width:27%">Thông số (Specification) <span class="req">*</span></th>
+                <th style="width:31%">Giá trị yêu cầu <span class="req">*</span></th>
+                <th style="width:26%">Note (Ghi chú dòng)</th>
+                <th style="width:16%;text-align:center">Thứ tự / Nổi bật / Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="specRowsBody"></tbody>
+          </table>
+        </div>
+
+        <datalist id="listEquipTypes">
+          <option value="Dàn lạnh"></option>
+          <option value="FCU"></option>
+          <option value="Đông gió thổi thẳng"></option>
+          <option value="Đông gió thổi nóc"></option>
+          <option value="Đông gió dạng treo"></option>
+        </datalist>
+        <datalist id="listUnits">
+          <option value="bộ"></option>
+          <option value="cái"></option>
+          <option value="cụm"></option>
+          <option value="hệ thống"></option>
+        </datalist>
+        <datalist id="listRefrigerants">
+          <option value="NH3"></option>
+          <option value="R404A"></option>
+          <option value="R507A"></option>
+          <option value="R22"></option>
+          <option value="CO2"></option>
+          <option value="Glycol"></option>
+        </datalist>
+        <datalist id="listTubes">
+          <option value="Inox 304"></option>
+          <option value="Inox 316"></option>
+          <option value="Đồng"></option>
+          <option value="Thép mạ kẽm nhúng nóng"></option>
+        </datalist>
+        <datalist id="listFins">
+          <option value="Nhôm"></option>
+          <option value="Nhôm phủ Epoxy"></option>
+          <option value="Inox 304"></option>
+          <option value="Thép mạ kẽm"></option>
+        </datalist>
+        <datalist id="listOperation">
+          <option value="Bơm dịch"></option>
+          <option value="Tiết lưu trực tiếp (DX)"></option>
+          <option value="Ngập dịch (Flooded)"></option>
+        </datalist>
+        <datalist id="listDefrost">
+          <option value="Nước"></option>
+          <option value="Gas nóng"></option>
+          <option value="Điện trở"></option>
+          <option value="Nước + Gas nóng"></option>
+          <option value="Gió tự nhiên"></option>
+        </datalist>
+        <datalist id="listFans">
+          <option value="Maer"></option>
+          <option value="Ziehl-Abegg"></option>
+          <option value="ebm-papst"></option>
+          <option value="Rosenberg"></option>
+          <option value="Weiguang"></option>
+        </datalist>
+
+        <div class="form-section-title">3. Yêu cầu kỹ thuật bổ sung &amp; Checklist nội bộ</div>
+        <div class="form-group">
+          <label for="briefDescription">Yêu cầu kỹ thuật bổ sung (sẽ hiển thị trên phiếu xác nhận gửi khách)</label>
+          <textarea id="briefDescription" rows="3" placeholder="VD: Bố trí đầu nối ống dịch bên trái nhìn từ mặt quạt, điện nguồn 3 pha 380V/50Hz, chừa khoảng bảo trì cửa xả đá..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Checklist kiểm tra nội bộ khi thiết kế</label>
+          <div class="checklist-editor">
+            <div class="checklist-add-row">
+              <input type="text" id="newChecklistInput" placeholder="Nhập đầu mục rồi nhấn Thêm (VD: Kiểm tra lọt lòng W4100 x H2700)..." />
+              <button type="button" class="btn btn-outline btn-sm" id="btnAddChecklistItem">Thêm</button>
+            </div>
+            <ul class="checklist-items" id="formChecklistItems"></ul>
+          </div>
+        </div>
+
+        <div class="form-section-title">4. Tài liệu đính kèm (Tên tài liệu &amp; Link Google Drive)</div>
+        <div class="drive-links-editor">
+          <div class="drive-link-add-row">
+            <input type="text" id="newDriveDocName" placeholder="Tên tài liệu (VD: Mặt bằng kho, Bản vẽ phôi, Catalogue quạt...)" />
+            <input type="url" id="newDriveDocUrl" placeholder="Dán link Google Drive (https://drive.google.com/...)" />
+            <button type="button" class="btn btn-outline btn-sm" id="btnAddDriveLink">+ Thêm link</button>
+          </div>
+          <ul class="drive-links-list" id="formDriveLinksList"></ul>
+        </div>
+
+        <div class="modal-footer" style="justify-content:flex-end;gap:10px">
+          <button type="button" class="btn btn-outline" data-close="modalBrief">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btnSaveOfficialBrief">Lưu phiếu yêu cầu</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BRIEF DETAIL (PHIẾU XÁC NHẬN CHUYÊN NGHIỆP) -->
+  <div class="modal-overlay" id="modalBriefDetail" aria-hidden="true">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div class="detail-header-title">
+          <span class="code-pill" id="detailBriefCode"></span>
+          <h2 id="detailBriefTitle">Phiếu xác nhận yêu cầu thiết kế</h2>
+        </div>
+        <div class="modal-header-actions">
+          <button class="btn btn-reuse-green btn-sm" id="btnReuseFromDetail" title="Tạo phiếu mới dùng lại y nguyên thiết kế này (Công suất màu xanh)">
+            🟢 Dùng lại
+          </button>
+          <button class="btn btn-reuse-yellow btn-sm" id="btnCloneEditFromDetail" title="Nhân bản thành phiếu mới để chỉnh sửa (tự tô nâu nhạt dòng thay đổi)">
+            🟡 Nhân bản sửa
+          </button>
+          <button class="btn btn-outline btn-sm" id="btnCopyPngBrief" title="Copy ảnh PNG sắc nét của phiếu để Ctrl+V dán thẳng vào Zalo">
+            📷 Copy ảnh Zalo
+          </button>
+          <button class="btn btn-outline btn-sm" id="btnDownloadPngBrief" title="Tải xuống ảnh PNG của phiếu">
+            Tải PNG
+          </button>
+          <button class="btn btn-outline btn-sm" id="btnExportExcelBrief" title="Xuất file Excel gửi khách hàng">
+            Excel
+          </button>
+          <button class="btn btn-primary btn-sm" id="btnPrintBrief" title="In hoặc lưu PDF phiếu yêu cầu">
+            PDF / In
+          </button>
+          <button class="btn btn-outline btn-sm" id="btnEditFromDetail">Chỉnh sửa</button>
+          <button class="icon-btn modal-close" data-close="modalBriefDetail" aria-label="Đóng">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body" id="briefDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- LIGHTBOX FOR IMAGE / PDF PREVIEW -->
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <div class="lightbox-toolbar">
+      <span id="lightboxTitle">Xem trước tài liệu</span>
+      <div class="lightbox-actions">
+        <button class="btn btn-outline btn-sm" id="btnLightboxDownload">Tải xuống</button>
+        <button class="icon-btn" id="btnLightboxClose" aria-label="Đóng">&times;</button>
+      </div>
+    </div>
+    <div class="lightbox-content" id="lightboxContent"></div>
+  </div>
+
+  <!-- PRINT SHEET (only visible when printing) -->
+  <div id="printArea" class="print-only"></div>
+
+  <!-- DYNAMIC AUTOCOMPLETE DATALISTS -->
+  <div id="dynamicDatalists"></div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
