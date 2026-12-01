@@ -95,6 +95,24 @@
       .replace(/'/g, '&#39;');
   }
 
+  function getTodayDateStr() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function addDaysToDateStr(dateStr, days = 1) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d + days);
+    const yy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  }
+
   function formatDate(dateStr) {
     if (!dateStr) return '—';
     const parts = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -223,31 +241,41 @@
 
     if (hasGroups) {
       const sections = [];
-      let current = { name: (b.title || '').trim() || 'Hạng mục 1', rows: [] };
+      let current = { name: (b.title || '').trim() || 'Hạng mục 1', groupQty: '', rows: [] };
       for (const s of specs) {
         if (s.isGroupHeader) {
           if (current.rows.length > 0) sections.push(current);
-          current = { name: (s.label || '').trim() || 'Sản phẩm', rows: [] };
+          current = {
+            name: (s.label || '').trim() || 'Sản phẩm',
+            groupQty: (s.qty || '').trim(),
+            rows: [],
+          };
         } else {
           current.rows.push(s);
         }
       }
       if (current.rows.length > 0 || sections.length === 0) sections.push(current);
 
+      const singleSection = sections.length === 1;
       return {
         hasGroups: true,
         items: sections.map((sec) => {
           const capRows = sec.rows.filter((r) => isCapacitySpecRow(r) && (r.value || '').trim());
           const refRow = sec.rows.find((r) => isRefrigerantSpecRow(r) && (r.value || '').trim());
+          const fallbackBriefQty = singleSection && capRows.length <= 1 ? (b.quantity || '').trim() : '';
           const firstQty =
             capRows.map((r) => (r.qty || '').trim()).find(Boolean) ||
+            sec.groupQty ||
             sec.rows.map((r) => (r.qty || '').trim()).find(Boolean) ||
-            '';
+            fallbackBriefQty;
           return {
             name: sec.name,
             caps: capRows.map((r) => ({
               value: (r.value || '').trim(),
-              qty: (r.qty || '').trim(),
+              qty:
+                (r.qty || '').trim() ||
+                sec.groupQty ||
+                (capRows.length === 1 ? fallbackBriefQty : ''),
               capColor: getRowCapColor(r, b.designType),
             })),
             qty: firstQty,
@@ -260,6 +288,7 @@
     const nonGroup = specs.filter((s) => !s.isGroupHeader);
     const capRows = nonGroup.filter((r) => isCapacitySpecRow(r) && (r.value || '').trim());
     const refRow = nonGroup.find((r) => isRefrigerantSpecRow(r) && (r.value || '').trim());
+    const hasAnyRowQty = capRows.some((r) => (r.qty || '').trim());
     const firstQty =
       capRows.map((r) => (r.qty || '').trim()).find(Boolean) ||
       (b.quantity || '').trim();
@@ -270,7 +299,7 @@
           name: (b.title || '').trim(),
           caps: capRows.map((r) => ({
             value: (r.value || '').trim(),
-            qty: (r.qty || '').trim() || (b.quantity || '').trim(),
+            qty: (r.qty || '').trim() || (capRows.length === 1 || !hasAnyRowQty ? (b.quantity || '').trim() : ''),
             capColor: getRowCapColor(r, b.designType),
           })),
           qty: firstQty,
@@ -571,19 +600,31 @@
   }
 
   function populateYearFilter() {
-    const sel = $('#briefFilterYear');
-    if (!sel) return;
-    const prev = sel.value;
     const years = new Set([String(new Date().getFullYear())]);
     state.briefs.forEach((b) => {
       const y = (b.receivedDate || '').slice(0, 4);
       if (/^\d{4}$/.test(y)) years.add(y);
     });
     const sorted = Array.from(years).sort((a, b) => b.localeCompare(a));
-    sel.innerHTML =
-      '<option value="">Tất cả năm</option>' +
-      sorted.map((y) => `<option value="${y}">Năm ${y}</option>`).join('');
-    if (prev && years.has(prev)) sel.value = prev;
+
+    const sel = $('#briefFilterYear');
+    if (sel) {
+      const prev = sel.value;
+      sel.innerHTML =
+        '<option value="">Tất cả năm</option>' +
+        sorted.map((y) => `<option value="${y}">Năm ${y}</option>`).join('');
+      if (prev && years.has(prev)) sel.value = prev;
+    }
+
+    const expYear = $('#exportYearSelect');
+    if (expYear) {
+      const prevExp = expYear.value;
+      expYear.innerHTML =
+        '<option value="">Tất cả năm</option>' +
+        sorted.map((y) => `<option value="${y}">Năm ${y}</option>`).join('');
+      if (prevExp && years.has(prevExp)) expYear.value = prevExp;
+      else expYear.value = '';
+    }
   }
 
   // ==================== SMART INPUT MEMORY & AUTOCOMPLETE ====================
@@ -1171,17 +1212,48 @@
   }
 
   // ==================== MONTHLY SUMMARY EXCEL EXPORT (MỤC 5) ====================
+  function parsePositiveNumber(str) {
+    const m = String(str || '').trim().match(/^(\d+(?:[.,]\d+)?)/);
+    if (!m) return 0;
+    const n = parseFloat(m[1].replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function parseCapacityKw(capStr) {
+    const raw = String(capStr || '').trim();
+    if (!raw) return 0;
+    const low = raw.toLowerCase();
+    if (/\b(hp|btu|rt|ton|tấn|kg\/h|kg\/giờ|tr)\b/i.test(low)) return 0;
+    const nums = raw.match(/\d+(?:[.,]\d+)?/g);
+    if (!nums || nums.length !== 1) return 0;
+    const n = parseFloat(nums[0].replace(',', '.'));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function formatSummaryNum(n) {
+    if (!Number.isFinite(n)) return '0';
+    return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)));
+  }
+
   function exportMonthlySummaryExcel() {
-    const monthVal = ($('#exportMonthInput').value || '').trim(); // YYYY-MM
+    const mSel = ($('#exportMonthSelect') ? $('#exportMonthSelect').value : '').trim();
+    const ySel = ($('#exportYearSelect') ? $('#exportYearSelect').value : '').trim();
     let list = getFilteredBriefs();
     let titleSuffix = 'TAT_CA';
     let heading = 'BẢNG TỔNG HỢP PHIẾU YÊU CẦU THIẾT KẾ';
 
-    if (monthVal) {
-      list = state.briefs.filter((b) => (b.receivedDate || '').startsWith(monthVal));
-      const [y, m] = monthVal.split('-');
-      titleSuffix = `T${m}_${y}`;
-      heading = `BẢNG TỔNG HỢP PHIẾU YÊU CẦU THIẾT KẾ — THÁNG ${m}/${y}`;
+    if (mSel && ySel) {
+      list = state.briefs.filter((b) => (b.receivedDate || '').startsWith(`${ySel}-${mSel}`));
+      titleSuffix = `T${mSel}_${ySel}`;
+      heading = `BẢNG TỔNG HỢP PHIẾU YÊU CẦU THIẾT KẾ — THÁNG ${mSel}/${ySel}`;
+    } else if (!mSel && ySel) {
+      list = state.briefs.filter((b) => (b.receivedDate || '').startsWith(`${ySel}-`));
+      titleSuffix = `NAM_${ySel}`;
+      heading = `BẢNG TỔNG HỢP PHIẾU YÊU CẦU THIẾT KẾ — NĂM ${ySel}`;
+    } else if (mSel && !ySel) {
+      list = state.briefs.filter((b) => (b.receivedDate || '').slice(5, 7) === mSel);
+      titleSuffix = `T${mSel}_TAT_CA_NAM`;
+      heading = `BẢNG TỔNG HỢP PHIẾU YÊU CẦU THIẾT KẾ — THÁNG ${mSel} (TẤT CẢ CÁC NĂM)`;
     }
 
     if (list.length === 0) {
@@ -1189,9 +1261,67 @@
       return;
     }
 
-    const rowsHtml = list
-      .map((b, idx) => {
+    // Tách chính xác từng hạng mục / dòng công suất kèm đúng số lượng của dòng đó
+    const exportRows = [];
+    list.forEach((b) => {
+      const { items } = getBriefProductSummaries(b);
+      const unitStr = (b.unit || '').trim();
+      const fallbackRef = getSpecVal(b, 'refrigerant');
+
+      items.forEach((item) => {
+        const equipName = item.name || b.title || '';
+        const refVal = item.refrigerant || fallbackRef || '';
+        if (item.caps && item.caps.length > 0) {
+          item.caps.forEach((cap) => {
+            const qtyRaw = (cap.qty || '').trim() || (item.qty || '').trim() || (items.length === 1 && item.caps.length === 1 ? (b.quantity || '').trim() : '');
+            exportRows.push({
+              brief: b,
+              equipName,
+              qtyRaw,
+              unit: unitStr,
+              capValue: cap.value || '',
+              capColor: cap.capColor || b.designType,
+              refrigerant: refVal,
+            });
+          });
+        } else {
+          const qtyRaw = (item.qty || '').trim() || (items.length === 1 ? (b.quantity || '').trim() : '');
+          exportRows.push({
+            brief: b,
+            equipName,
+            qtyRaw,
+            unit: unitStr,
+            capValue: '',
+            capColor: b.designType,
+            refrigerant: refVal,
+          });
+        }
+      });
+    });
+
+    let totalQty = 0;
+    let totalKwWeighted = 0;
+
+    const rowsHtml = exportRows
+      .map((row, idx) => {
+        const b = row.brief;
         const bg = idx % 2 === 1 ? 'background:#F8FAFC;' : 'background:#FFFFFF;';
+        const qtyNum = parsePositiveNumber(row.qtyRaw);
+        const capKw = parseCapacityKw(row.capValue);
+        if (qtyNum > 0) totalQty += qtyNum;
+        if (capKw > 0) totalKwWeighted += capKw * (qtyNum > 0 ? qtyNum : 1);
+
+        const qtyDisplay = row.qtyRaw
+          ? row.unit && !row.qtyRaw.toLowerCase().includes(row.unit.toLowerCase())
+            ? `${row.qtyRaw} ${row.unit}`
+            : row.qtyRaw
+          : '';
+
+        const dtInfo = row.capValue ? getDesignTypeInfo(row.capColor) : null;
+        const capStyle = dtInfo
+          ? `background:${dtInfo.capBg};color:${dtInfo.capText};text-align:center;font-weight:bold;border:1px solid #CBD5E1;padding:6px;`
+          : `${bg}text-align:center;font-weight:bold;border:1px solid #CBD5E1;padding:6px;`;
+
         return `
           <tr>
             <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${idx + 1}</td>
@@ -1199,10 +1329,10 @@
             <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${formatDate(b.receivedDate)}</td>
             <td style="${bg}font-weight:bold;border:1px solid #CBD5E1;padding:6px;">${esc(getCustomerCompanyOnly(b.customerId))}</td>
             <td style="${bg}border:1px solid #CBD5E1;padding:6px;">${esc(b.projectName || '')}</td>
-            <td style="${bg}font-weight:bold;border:1px solid #CBD5E1;padding:6px;">${esc(b.title)}</td>
-            <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${esc(b.quantity || '')} ${esc(b.unit || '')}</td>
-            <td style="${bg}text-align:center;font-weight:bold;border:1px solid #CBD5E1;padding:6px;">${esc(getSpecVal(b, 'capacity'))}</td>
-            <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${esc(getSpecVal(b, 'refrigerant'))}</td>
+            <td style="${bg}font-weight:bold;border:1px solid #CBD5E1;padding:6px;">${esc(row.equipName)}</td>
+            <td style="${bg}text-align:center;font-weight:bold;border:1px solid #CBD5E1;padding:6px;">${esc(qtyDisplay)}</td>
+            <td style="${capStyle}">${esc(row.capValue)}</td>
+            <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${esc(row.refrigerant)}</td>
             <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${esc(STATUS_MAP[b.status] || b.status)}</td>
             <td style="${bg}text-align:center;border:1px solid #CBD5E1;padding:6px;">${formatDate(b.deadline)}</td>
             <td style="${bg}font-family:Consolas,monospace;font-size:9pt;border:1px solid #CBD5E1;padding:6px;">${esc(b.cadFolder || '')}</td>
@@ -1210,12 +1340,20 @@
       })
       .join('');
 
+    const summaryFooterHtml = `
+      <tr>
+        <td colspan="6" style="background:#EFF6FF;font-weight:bold;color:#0F172A;border:1px solid #94A3B8;padding:7px 8px;text-align:right;">TỔNG CỘNG (${list.length} phiếu / ${exportRows.length} hạng mục):</td>
+        <td style="background:#EFF6FF;font-weight:bold;color:#1D4ED8;border:1px solid #94A3B8;padding:7px 6px;text-align:center;">${totalQty > 0 ? formatSummaryNum(totalQty) : ''}</td>
+        <td style="background:#EFF6FF;font-weight:bold;color:#1D4ED8;border:1px solid #94A3B8;padding:7px 6px;text-align:center;">${totalKwWeighted > 0 ? `${formatSummaryNum(totalKwWeighted)} kW (SL×CS)` : ''}</td>
+        <td colspan="4" style="background:#EFF6FF;border:1px solid #94A3B8;padding:7px 6px;"></td>
+      </tr>`;
+
     const html = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
       <head><meta charset="UTF-8" /></head>
       <body>
         <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:10pt;">
-          <tr><td colspan="12" style="font-size:13pt;font-weight:bold;padding:8px;color:#0F172A;">${esc(heading)} (${list.length} phiếu)</td></tr>
+          <tr><td colspan="12" style="font-size:13pt;font-weight:bold;padding:8px;color:#0F172A;">${esc(heading)} (${list.length} phiếu — ${exportRows.length} hạng mục)</td></tr>
           <tr>
             <th style="background:#E2E8F0;border:1px solid #94A3B8;padding:6px;">STT</th>
             <th style="background:#E2E8F0;border:1px solid #94A3B8;padding:6px;">Mã YC</th>
@@ -1231,13 +1369,14 @@
             <th style="background:#E2E8F0;border:1px solid #94A3B8;padding:6px;">Thư mục CAD</th>
           </tr>
           ${rowsHtml}
+          ${summaryFooterHtml}
         </table>
       </body>
       </html>`;
 
     const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
     triggerDownload(blob, `Tong_Hop_QLKH_${titleSuffix}.xls`);
-    toast(`Đã xuất bảng tổng hợp Excel (${list.length} phiếu)!`, 'success');
+    toast(`Đã xuất bảng tổng hợp Excel (${list.length} phiếu, ${exportRows.length} hạng mục)!`, 'success');
   }
 
   // ==================== CUSTOMERS LIST ====================
@@ -1771,14 +1910,16 @@
     populateCustomerSelects();
 
     if (isCloning) {
+      const today = getTodayDateStr();
       $('#briefCustomerId').value = preselectCustomerId || '';
       $('#briefTitle').value = brief.title || '';
       $('#briefProjectName').value = preselectProjectName || '';
       $('#briefQty').value = '1';
       $('#briefUnit').value = brief.unit || 'bộ';
       $('#briefRevision').value = 'Rev. 01';
-      $('#briefReceivedDate').value = new Date().toISOString().slice(0, 10);
-      $('#briefDeadline').value = '';
+      $('#briefReceivedDate').value = today;
+      $('#briefDeadline').value = addDaysToDateStr(today, 1);
+      $('#briefDeadline').dataset.autoSynced = '1';
       $('#briefPreparedBy').value = state.companyProfile.engineer || brief.preparedBy || '';
       $('#briefStatus').value = 'tiep_nhan';
       $('#briefPriority').value = 'trung_binh';
@@ -1794,7 +1935,8 @@
       $('#briefUnit').value = brief.unit || 'bộ';
       $('#briefRevision').value = brief.revision || 'Rev. 01';
       $('#briefReceivedDate').value = brief.receivedDate || '';
-      $('#briefDeadline').value = brief.deadline || '';
+      $('#briefDeadline').value = brief.deadline || (brief.receivedDate ? addDaysToDateStr(brief.receivedDate, 1) : '');
+      $('#briefDeadline').dataset.autoSynced = brief.deadline ? '0' : '1';
       $('#briefPreparedBy').value = brief.preparedBy || state.companyProfile.engineer || '';
       $('#briefStatus').value = brief.status || 'tiep_nhan';
       $('#briefPriority').value = brief.priority || 'trung_binh';
@@ -1803,7 +1945,10 @@
       $('#briefCadFolder').value = brief.cadFolder || '';
       $('#briefDescription').value = brief.description || '';
     } else {
-      $('#briefReceivedDate').value = new Date().toISOString().slice(0, 10);
+      const today = getTodayDateStr();
+      $('#briefReceivedDate').value = today;
+      $('#briefDeadline').value = addDaysToDateStr(today, 1);
+      $('#briefDeadline').dataset.autoSynced = '1';
       $('#briefContactInfo').value = '';
       $('#briefCadFolder').value = '';
       $('#briefQty').value = '1';
@@ -2651,20 +2796,28 @@
       <div class="detail-block">
         <h3>Nhật ký trao đổi &amp; Lịch sử thay đổi yêu cầu</h3>
         <div class="log-form">
-          <input type="text" id="inputNewLog" placeholder="Ghi chú thay đổi từ khách (VD: Khách xác nhận bản Rev.01, giữ nguyên quạt Maer)..." />
+          <textarea id="inputNewLog" rows="3" placeholder="Ghi chú thay đổi từ khách (Nhấn Enter để xuống dòng, Ctrl+Enter để lưu nhanh)..."></textarea>
           <button type="button" class="btn btn-primary btn-sm" id="btnAddLog">Ghi nhật ký</button>
         </div>
-        <div class="log-list">
+        <div class="log-list" id="detailLogList">
           ${!b.logs || b.logs.length === 0
         ? '<div style="color:var(--text-light);font-size:13px">Chưa có nhật ký trao đổi.</div>'
         : b.logs
-          .slice()
+          .map((l, idx) => ({ l, idx }))
           .reverse()
           .map(
-            (l) => `
-                <div class="log-item">
-                  <div>${esc(l.text)}</div>
-                  <div class="log-time">${formatDateTime(l.time)}</div>
+            ({ l, idx }) => `
+                <div class="log-item" data-log-index="${idx}">
+                  <div class="log-item-header">
+                    <div class="log-time">
+                      ${formatDateTime(l.time)}${l.editedAt ? ` <span class="log-edited">(đã sửa ${formatDateTime(l.editedAt)})</span>` : ''}
+                    </div>
+                    <div class="log-item-actions">
+                      <button type="button" class="log-action-btn" data-edit-log="${idx}" title="Chỉnh sửa nội dung">Sửa</button>
+                      <button type="button" class="log-action-btn danger" data-delete-log="${idx}" title="Xóa mục nhật ký này">Xóa</button>
+                    </div>
+                  </div>
+                  <div class="log-text">${esc(l.text)}</div>
                 </div>`
           )
           .join('')
@@ -2695,7 +2848,7 @@
       toast(`Đã chuyển trạng thái sang "${STATUS_MAP[b.status]}"`, 'success');
     };
 
-    $('#btnAddLog').onclick = async () => {
+    const submitNewLog = async () => {
       const txt = $('#inputNewLog').value.trim();
       if (!txt) return;
       b.logs = b.logs || [];
@@ -2707,6 +2860,95 @@
       openBriefDetail(briefId);
       toast('Đã ghi nhật ký thay đổi', 'success');
     };
+
+    $('#btnAddLog').onclick = submitNewLog;
+    $('#inputNewLog').addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        submitNewLog();
+      }
+    });
+
+    const detailLogList = $('#detailLogList');
+    if (detailLogList) {
+      detailLogList.querySelectorAll('[data-edit-log]').forEach((btn) => {
+        btn.onclick = () => {
+          const idx = Number(btn.dataset.editLog);
+          if (!b.logs || !b.logs[idx]) return;
+          const itemEl = detailLogList.querySelector(`.log-item[data-log-index="${idx}"]`);
+          if (!itemEl || itemEl.classList.contains('editing')) return;
+          itemEl.classList.add('editing');
+
+          const currentText = b.logs[idx].text || '';
+          const textEl = itemEl.querySelector('.log-text');
+          const actionsEl = itemEl.querySelector('.log-item-actions');
+          if (actionsEl) actionsEl.style.display = 'none';
+
+          const editWrap = document.createElement('div');
+          editWrap.className = 'log-edit-wrap';
+          editWrap.innerHTML = `
+            <textarea class="log-edit-textarea" rows="3"></textarea>
+            <div class="log-edit-actions">
+              <button type="button" class="btn btn-outline btn-sm" data-cancel-edit-log>Hủy</button>
+              <button type="button" class="btn btn-primary btn-sm" data-save-edit-log>Lưu thay đổi</button>
+            </div>
+          `;
+          const ta = editWrap.querySelector('.log-edit-textarea');
+          ta.value = currentText;
+          textEl.replaceWith(editWrap);
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+
+          const saveEdit = async () => {
+            const updated = ta.value.trim();
+            if (!updated) {
+              toast('Nội dung nhật ký không được để trống', 'error');
+              ta.focus();
+              return;
+            }
+            b.logs[idx].text = updated;
+            b.logs[idx].editedAt = new Date().toISOString();
+            b.updatedAt = new Date().toISOString();
+            await QLKHDB.saveBrief(b);
+            await reloadData();
+            scheduleCloudPush();
+            openBriefDetail(briefId);
+            toast('Đã cập nhật nhật ký trao đổi', 'success');
+          };
+
+          const cancelEdit = () => {
+            openBriefDetail(briefId);
+          };
+
+          editWrap.querySelector('[data-save-edit-log]').onclick = saveEdit;
+          editWrap.querySelector('[data-cancel-edit-log]').onclick = cancelEdit;
+          ta.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+              e.preventDefault();
+              saveEdit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              cancelEdit();
+            }
+          });
+        };
+      });
+
+      detailLogList.querySelectorAll('[data-delete-log]').forEach((btn) => {
+        btn.onclick = async () => {
+          const idx = Number(btn.dataset.deleteLog);
+          if (!b.logs || !b.logs[idx]) return;
+          if (!confirm('Xác nhận xóa mục nhật ký trao đổi này?')) return;
+          b.logs.splice(idx, 1);
+          b.updatedAt = new Date().toISOString();
+          await QLKHDB.saveBrief(b);
+          await reloadData();
+          scheduleCloudPush();
+          openBriefDetail(briefId);
+          toast('Đã xóa mục nhật ký trao đổi');
+        };
+      });
+    }
 
     $('#btnDeleteBrief').onclick = async () => {
       if (!confirm(`Xác nhận xóa phiếu "${b.code} — ${b.title}"?`)) return;
@@ -3018,7 +3260,7 @@
       if (b.logs && b.logs.length) {
         lines.push('');
         lines.push('**Nhật ký thay đổi yêu cầu:**');
-        for (const lg of b.logs) lines.push(`- [${formatDateTime(lg.time)}] ${lg.text}`);
+        for (const lg of b.logs) lines.push(`- [${formatDateTime(lg.time)}] ${(lg.text || '').replace(/\n/g, '\n  ')}`);
       }
       lines.push('');
     }
@@ -3128,7 +3370,26 @@
 
     const briefRows = state.briefs
       .map((b, i) => {
-        const specStr = (b.specs || []).map((s) => `${s.label}: ${s.value}${s.note ? ' (' + s.note + ')' : ''}`).join(' | ');
+        const { items } = getBriefProductSummaries(b);
+        const qtyParts = [];
+        items.forEach((it) => {
+          if (it.caps && it.caps.length) {
+            it.caps.forEach((c) => {
+              const q = (c.qty || it.qty || '').trim();
+              if (q) qtyParts.push(q);
+            });
+          } else if (it.qty) {
+            qtyParts.push(it.qty);
+          }
+        });
+        const qtyText = qtyParts.length ? qtyParts.join(' + ') : (b.quantity || '');
+        const specStr = (b.specs || [])
+          .map((s) =>
+            s.isGroupHeader
+              ? `[${s.label}${s.qty ? ' - SL: ' + s.qty : ''}]`
+              : `${s.label}: ${s.value}${s.qty ? ' (SL: ' + s.qty + ')' : ''}${s.note ? ' (' + s.note + ')' : ''}`
+          )
+          .join(' | ');
         const linksStr = (b.driveLinks || []).map((l) => `${l.name}: ${l.url}`).join(' ; ');
         return `
           <tr>
@@ -3138,7 +3399,7 @@
             <td style="border:1px solid #CBD5E1;padding:5px;font-weight:bold;">${esc(getCustomerCompanyOnly(b.customerId))}</td>
             <td style="border:1px solid #CBD5E1;padding:5px;">${esc(b.projectName || '')}</td>
             <td style="border:1px solid #CBD5E1;padding:5px;font-weight:bold;">${esc(b.title)}</td>
-            <td style="border:1px solid #CBD5E1;padding:5px;text-align:center;">${esc(b.quantity || '')} ${esc(b.unit || '')}</td>
+            <td style="border:1px solid #CBD5E1;padding:5px;text-align:center;">${esc(qtyText)} ${esc(b.unit || '')}</td>
             <td style="border:1px solid #CBD5E1;padding:5px;">${esc(specStr)}</td>
             <td style="border:1px solid #CBD5E1;padding:5px;">${esc(b.description || '')}</td>
             <td style="border:1px solid #CBD5E1;padding:5px;">${esc(b.cadFolder || '')}</td>
@@ -3477,6 +3738,16 @@
       if (e.target.matches('#briefCustomerId, #briefReceivedDate, #briefDeadline')) {
         e.target.classList.remove('field-invalid');
         if (e.target.matches('#briefCustomerId')) updateCustomerHabitBanner();
+        if (e.target.matches('#briefReceivedDate')) {
+          const dlInput = $('#briefDeadline');
+          if (dlInput && (!dlInput.value || dlInput.dataset.autoSynced === '1')) {
+            dlInput.value = addDaysToDateStr(e.target.value, 1);
+            dlInput.classList.remove('field-invalid');
+          }
+        }
+        if (e.target.matches('#briefDeadline')) {
+          e.target.dataset.autoSynced = e.target.value ? '0' : '1';
+        }
         updateFormCompletenessIndicator(false);
       }
       if (e.target.matches('[data-spec-highlight]')) {

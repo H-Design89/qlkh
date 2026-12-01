@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>H-Design QLKH — Quản lý Khách hàng &amp; Phiếu Xác Nhận Thiết Kế</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261201-4" />
 </head>
 
 <body>
@@ -177,10 +177,47 @@
               hàng</p>
           </div>
           <div class="header-actions">
-            <input type="month" id="exportMonthInput" class="select-input"
-              title="Chọn tháng cần xuất tổng hợp (để trống để xuất tất cả đang lọc)" />
-            <button class="btn btn-outline" id="btnExportMonthlyExcel"
-              title="Xuất bảng tổng hợp Excel danh sách phiếu">📊 Xuất tổng hợp Excel</button>
+            <div class="export-excel-group" title="Chọn kỳ cần xuất tổng hợp Excel (mặc định xuất theo bộ lọc hiện tại)">
+              <span class="export-excel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </span>
+              <select id="exportMonthSelect" class="export-period-select" aria-label="Chọn tháng xuất Excel">
+                <option value="">Tất cả tháng</option>
+                <option value="01">Tháng 01</option>
+                <option value="02">Tháng 02</option>
+                <option value="03">Tháng 03</option>
+                <option value="04">Tháng 04</option>
+                <option value="05">Tháng 05</option>
+                <option value="06">Tháng 06</option>
+                <option value="07">Tháng 07</option>
+                <option value="08">Tháng 08</option>
+                <option value="09">Tháng 09</option>
+                <option value="10">Tháng 10</option>
+                <option value="11">Tháng 11</option>
+                <option value="12">Tháng 12</option>
+              </select>
+              <select id="exportYearSelect" class="export-period-select export-year-select"
+                aria-label="Chọn năm xuất Excel">
+                <option value="">Tất cả năm</option>
+              </select>
+              <button type="button" class="export-excel-btn" id="btnExportMonthlyExcel"
+                title="Xuất bảng tổng hợp Excel danh sách phiếu">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                  <polyline points="14 2 14 8 20 8"></polyline>
+                  <line x1="8" y1="13" x2="16" y2="13"></line>
+                  <line x1="8" y1="17" x2="16" y2="17"></line>
+                </svg>
+                <span>Xuất tổng hợp Excel</span>
+              </button>
+            </div>
             <button class="btn btn-primary" id="btnNewBrief">+ Tạo phiếu mới</button>
           </div>
         </div>
@@ -823,8 +860,8 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="db.js"></script>
-  <script src="app.js"></script>
+  <script src="db.js?v=20261201-6"></script>
+  <script src="app.js?v=20261201-6"></script>
 </body>
 
 </html>
