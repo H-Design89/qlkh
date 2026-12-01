@@ -1985,6 +1985,79 @@
       .join('');
   }
 
+  function isHumiditySpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'humidity') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl.includes('độ ẩm') || lbl.includes('humidity') || lbl.includes('rh');
+  }
+
+  function isTempSpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'temp') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl.includes('te / t') || lbl.includes('t room') || lbl.includes('nhiệt độ');
+  }
+
+  function extractTrFromTempStr(val) {
+    const str = String(val || '').trim();
+    if (!str) return null;
+    // Match explicit "Tr = -20" or "T room: +5"
+    const mExplicit = str.match(/(?:tr|t\s*room)\s*[:=]?\s*([+-]?\d+(?:[.,]\d+)?)/i);
+    if (mExplicit) return parseFloat(mExplicit[1].replace(',', '.'));
+    // Match "Te / Tr" format (take the number right after '/')
+    const slashIdx = str.indexOf('/');
+    if (slashIdx >= 0) {
+      const afterSlash = str.slice(slashIdx + 1);
+      const mAfter = afterSlash.match(/([+-]?\d+(?:[.,]\d+)?)/);
+      if (mAfter) return parseFloat(mAfter[1].replace(',', '.'));
+    }
+    return null;
+  }
+
+  function suggestHumidityByTr(tr) {
+    if (tr === null || Number.isNaN(tr)) return '';
+    if (tr > 10) return '80%';
+    if (tr > 0) return '85%';
+    if (tr >= -10) return '90%';
+    return '95%';
+  }
+
+  function getRecommendedHumidityForRow(humIdx) {
+    // Search within the same product group (between nearest group headers)
+    let start = 0;
+    for (let i = humIdx - 1; i >= 0; i--) {
+      if (state.formSpecs[i] && state.formSpecs[i].isGroupHeader) {
+        start = i + 1;
+        break;
+      }
+    }
+    let end = state.formSpecs.length;
+    for (let i = humIdx + 1; i < state.formSpecs.length; i++) {
+      if (state.formSpecs[i] && state.formSpecs[i].isGroupHeader) {
+        end = i;
+        break;
+      }
+    }
+    for (let i = start; i < end; i++) {
+      if (isTempSpecRow(state.formSpecs[i])) {
+        const tr = extractTrFromTempStr(state.formSpecs[i].value);
+        if (tr !== null) return suggestHumidityByTr(tr);
+      }
+    }
+    return '';
+  }
+
+  function refreshHumidityHints() {
+    $$('#specRowsBody [data-humidity-hint-idx]').forEach((bar) => {
+      const idx = Number(bar.dataset.humidityHintIdx);
+      const rec = getRecommendedHumidityForRow(idx);
+      bar.querySelectorAll('[data-pick-humidity]').forEach((btn) => {
+        btn.classList.toggle('recommended', Boolean(rec && btn.dataset.humVal === rec));
+      });
+    });
+  }
+
   function renderSpecEditorRows() {
     const tbody = $('#specRowsBody');
     const total = state.formSpecs.length;
@@ -2024,8 +2097,33 @@
             : row.highlight
               ? 'row-highlight'
               : '';
-        const valListId = row.datalist || specSlug(row.label);
+        const isHum = isHumiditySpecRow(row);
+        const recHum = isHum ? getRecommendedHumidityForRow(idx) : '';
+        const valListId = isHum ? 'listHumidity' : row.datalist || specSlug(row.label);
         const rowQtyVal = row.qty !== undefined && row.qty !== '' ? row.qty : isCap ? headerQty : '';
+        const valCellHtml = isHum
+          ? `<div class="hum-input-wrap">
+              <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />
+              <button type="button" class="hum-info-btn" data-toggle-hum-info="${idx}" title="Xem bảng gợi ý độ ẩm theo nhiệt độ phòng (Tr)">i</button>
+              <div class="hum-popover" data-humidity-hint-idx="${idx}">
+                <div class="hum-popover-title">
+                  <span>Gợi ý Độ ẩm theo T room (Tr)</span>
+                  <span style="font-size:10.5px;font-weight:500;color:var(--text-muted)">Nhấn để chọn</span>
+                </div>
+                <table class="hum-popover-table">
+                  <thead>
+                    <tr><th>Nhiệt độ phòng (Tr)</th><th style="text-align:right">Độ ẩm</th></tr>
+                  </thead>
+                  <tbody>
+                    <tr class="${recHum === '80%' ? 'recommended' : ''}" data-pick-humidity="${idx}" data-hum-val="80%"><td>Tr &gt; +10°C</td><td style="text-align:right"><strong>80%</strong></td></tr>
+                    <tr class="${recHum === '85%' ? 'recommended' : ''}" data-pick-humidity="${idx}" data-hum-val="85%"><td>0°C &lt; Tr ≤ +10°C</td><td style="text-align:right"><strong>85%</strong></td></tr>
+                    <tr class="${recHum === '90%' ? 'recommended' : ''}" data-pick-humidity="${idx}" data-hum-val="90%"><td>-10°C ≤ Tr ≤ 0°C</td><td style="text-align:right"><strong>90%</strong></td></tr>
+                    <tr class="${recHum === '95%' ? 'recommended' : ''}" data-pick-humidity="${idx}" data-hum-val="95%"><td>Tr &lt; -10°C</td><td style="text-align:right"><strong>95%</strong></td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>`
+          : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
         return `
       <tr class="${rowCls}" data-spec-row-idx="${idx}">
         <td>
@@ -2035,7 +2133,7 @@
           </div>
         </td>
         <td>
-          <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />
+          ${valCellHtml}
         </td>
         <td>
           <input type="text" value="${esc(rowQtyVal)}" data-spec-field="qty" data-spec-idx="${idx}" placeholder="${isCap ? 'SL' : ''}" style="text-align:center;font-weight:700" />
@@ -3544,6 +3642,59 @@
         return;
       }
 
+      const toggleHum = e.target.closest('[data-toggle-hum-info]');
+      if (toggleHum) {
+        const idx = toggleHum.dataset.toggleHumInfo;
+        const pop = document.querySelector(`.hum-popover[data-humidity-hint-idx="${idx}"]`);
+        const wasOpen = pop && pop.classList.contains('open');
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        if (pop && !wasOpen) {
+          refreshHumidityHints();
+          const rect = toggleHum.getBoundingClientRect();
+          const popW = 252;
+          const left = Math.max(10, Math.min(rect.right - popW, window.innerWidth - popW - 10));
+          const spaceBelow = window.innerHeight - rect.bottom;
+          pop.style.left = `${left}px`;
+          if (spaceBelow < 185 && rect.top > 185) {
+            pop.style.top = `${rect.top - 175}px`;
+          } else {
+            pop.style.top = `${rect.bottom + 6}px`;
+          }
+          pop.classList.add('open');
+          toggleHum.classList.add('active');
+        }
+        return;
+      }
+
+      const pickHum = e.target.closest('[data-pick-humidity]');
+      if (pickHum) {
+        const idx = Number(pickHum.dataset.pickHumidity);
+        const val = pickHum.dataset.humVal || '';
+        if (state.formSpecs[idx]) {
+          state.formSpecs[idx].value = val;
+          const inp = document.querySelector(`#specRowsBody input[data-spec-field="value"][data-spec-idx="${idx}"]`);
+          if (inp) {
+            inp.value = val;
+            inp.classList.remove('field-invalid');
+          }
+          const tr = document.querySelector(`#specRowsBody tr[data-spec-row-idx="${idx}"]`);
+          if (tr) {
+            const isMissing = !(state.formSpecs[idx].label || '').trim() || !val.trim();
+            tr.classList.toggle('row-missing', isMissing);
+          }
+          updateFormCompletenessIndicator(false);
+        }
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        return;
+      }
+
+      if (!e.target.closest('.hum-popover')) {
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+      }
+
       const rmSpec = e.target.closest('[data-remove-spec-row]');
       if (rmSpec) {
         state.formSpecs.splice(Number(rmSpec.dataset.removeSpecRow), 1);
@@ -3675,6 +3826,9 @@
                 tr.classList.toggle('row-highlight', !isMissing && Boolean(s.highlight));
               }
             }
+          }
+          if (field === 'value' && isTempSpecRow(s)) {
+            refreshHumidityHints();
           }
           updateFormCompletenessIndicator(false);
         }

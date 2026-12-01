@@ -28,7 +28,7 @@ const PRODUCT_TEMPLATES = {
       { key: 'capacity', label: 'Công suất (kW)', value: '', note: '', highlight: false, capColor: 'thiet_ke', isPrimaryQtyRow: true, datalist: '' },
       { key: 'refrigerant', label: 'Môi chất', value: '', note: '', highlight: false, datalist: 'listRefrigerants' },
       { key: 'temp', label: 'Te / T room (°C)', value: '', note: '', highlight: false, datalist: '' },
-      { key: 'humidity', label: 'Độ ẩm (%)', value: '', note: '', highlight: false, placeholder: 'VD: 85%', datalist: '' },
+      { key: 'humidity', label: 'Độ ẩm (%)', value: '', note: '', highlight: false, placeholder: 'VD: 80% / 85% / 90% / 95%', datalist: 'listHumidity' },
       { key: 'tube', label: 'Ống', value: '', note: '', highlight: false, datalist: 'listTubes' },
       { key: 'fins', label: 'Fins (Cánh tản nhiệt)', value: '', note: '', highlight: false, datalist: 'listFins' },
       { key: 'operation', label: 'PP vận hành', value: '', note: '', highlight: false, datalist: 'listOperation' },
