@@ -379,10 +379,10 @@
     check(Boolean((brief.deadline || '').trim()), 'Hạn bàn giao (Deadline)');
     check(Boolean((brief.preparedBy || '').trim()), 'Người lập phiếu / Kỹ sư phụ trách');
 
-    // 3. Bảng thông số kỹ thuật (Specification) — tất cả các dòng đều phải có tên và giá trị
+    // 3. Bảng thông số kỹ thuật — tất cả các dòng đều phải có tên và giá trị
     const specs = Array.isArray(brief.specs) ? brief.specs : [];
     if (specs.length === 0) {
-      check(false, 'Bảng thông số kỹ thuật (Specification) chưa có dòng nào');
+      check(false, 'Bảng thông số kỹ thuật chưa có dòng nào');
     } else {
       specs.forEach((s, idx) => {
         const label = (s.label || '').trim();
@@ -578,6 +578,13 @@
     state.optionalSpecs = optionalSpecs;
     state.cloudConfig = cloudConfig;
     state.customers = customers.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    briefs.forEach((b) => {
+      if (Array.isArray(b.specs)) {
+        b.specs.forEach((s) => {
+          if (s && s.label === 'Fins (Cánh tản nhiệt)') s.label = 'Cánh tản nhiệt';
+        });
+      }
+    });
     state.briefs = briefs.sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
 
     const counts = {};
@@ -1187,8 +1194,8 @@
             <td style="background:#FFFFFF;color:#1D4ED8;font-family:Consolas,monospace;font-weight:bold;text-align:right;border:1px solid #94A3B8;padding:7px 10px;">${esc(b.code)} • ${formatDate(b.receivedDate)}</td>
           </tr>
           <tr>
-            <th colspan="2" style="background:#F1F5F9;border:1px solid #CBD5E1;padding:6px;text-align:center;">SPECIFICATION</th>
-            <th style="background:#F1F5F9;border:1px solid #CBD5E1;padding:6px;text-align:center;">NOTE</th>
+            <th colspan="2" style="background:#F1F5F9;border:1px solid #CBD5E1;padding:6px;text-align:center;">THÔNG SỐ</th>
+            <th style="background:#F1F5F9;border:1px solid #CBD5E1;padding:6px;text-align:center;">LƯU Ý</th>
           </tr>
           ${rows}
         `;
@@ -2283,9 +2290,9 @@
           `;
           const subHeaderRow = `
             <tr class="ref-modern-colhead">
-              <th colspan="2">Specification</th>
+              <th colspan="2">Thông số</th>
               <th class="ref-col-qty">Số lượng</th>
-              <th>Note</th>
+              <th>Lưu ý</th>
             </tr>
           `;
           return groupRow + subHeaderRow;
@@ -2360,9 +2367,9 @@
               firstIsGroup
                 ? ''
                 : `<tr class="ref-modern-colhead">
-              <th colspan="2">Specification</th>
+              <th colspan="2">Thông số</th>
               <th class="ref-col-qty">Số lượng</th>
-              <th>Note</th>
+              <th>Lưu ý</th>
             </tr>`
             }
           </thead>
@@ -2577,9 +2584,9 @@
         ctx.font = '700 11.5px "Segoe UI", Arial, sans-serif';
         ctx.fillStyle = '#475569';
         ctx.textAlign = 'center';
-        ctx.fillText('SPECIFICATION', x0 + (col1W + col2W) / 2, y + colHeadH / 2);
+        ctx.fillText('THÔNG SỐ', x0 + (col1W + col2W) / 2, y + colHeadH / 2);
         ctx.fillText('SỐ LƯỢNG', x0 + col1W + col2W + col3W / 2, y + colHeadH / 2);
-        ctx.fillText('NOTE', x0 + col1W + col2W + col3W + col4W / 2, y + colHeadH / 2);
+        ctx.fillText('LƯU Ý', x0 + col1W + col2W + col3W + col4W / 2, y + colHeadH / 2);
         ctx.strokeStyle = 'rgba(148,163,184,0.4)';
         ctx.beginPath();
         ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + colHeadH);
@@ -2640,9 +2647,9 @@
           ctx.font = '700 11.5px "Segoe UI", Arial, sans-serif';
           ctx.fillStyle = '#475569';
           ctx.textAlign = 'center';
-          ctx.fillText('SPECIFICATION', x0 + (col1W + col2W) / 2, y + sh / 2);
+          ctx.fillText('THÔNG SỐ', x0 + (col1W + col2W) / 2, y + sh / 2);
           ctx.fillText('SỐ LƯỢNG', x0 + col1W + col2W + col3W / 2, y + sh / 2);
-          ctx.fillText('NOTE', x0 + col1W + col2W + col3W + col4W / 2, y + sh / 2);
+          ctx.fillText('LƯU Ý', x0 + col1W + col2W + col3W + col4W / 2, y + sh / 2);
           ctx.strokeStyle = 'rgba(148,163,184,0.4)';
           ctx.beginPath();
           ctx.moveTo(x0 + col1W + col2W, y); ctx.lineTo(x0 + col1W + col2W, y + sh);
@@ -3133,9 +3140,9 @@
             </tr>`;
           const subHeader = `
             <tr>
-              <th colspan="2" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SPECIFICATION</th>
+              <th colspan="2" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">THÔNG SỐ</th>
               <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SỐ LƯỢNG</th>
-              <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">NOTE</th>
+              <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">LƯU Ý</th>
             </tr>`;
           return groupRow + subHeader;
         }
@@ -3183,9 +3190,9 @@
             specs.length > 0 && specs[0].isGroupHeader
               ? ''
               : `<tr>
-            <th colspan="2" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SPECIFICATION</th>
+            <th colspan="2" style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">THÔNG SỐ</th>
             <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">SỐ LƯỢNG</th>
-            <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">NOTE</th>
+            <th style="background:#F1F5F9;color:#475569;border:1px solid #CBD5E1;padding:7px;text-align:center;">LƯU Ý</th>
           </tr>`
           }
           ${rows}
@@ -3340,7 +3347,7 @@
       if (b.cadFolder) lines.push(`- **Đường dẫn thư mục bản vẽ CAD:** \`${b.cadFolder}\``);
       if (b.headerNote) lines.push(`- **Ghi chú thiết bị:** ${b.headerNote}`);
       lines.push('');
-      lines.push('| Thông số (Specification) | Giá trị yêu cầu | Ghi chú (Note) |');
+      lines.push('| Thông số | Giá trị yêu cầu | Lưu ý |');
       lines.push('| :--- | :--- | :--- |');
       for (const s of b.specs || []) {
         const mark = s.highlight ? ' *(Lưu ý)*' : '';
@@ -3536,7 +3543,7 @@
             <th style="border:1px solid #94A3B8;padding:6px;">Dự án</th>
             <th style="border:1px solid #94A3B8;padding:6px;">Thiết bị</th>
             <th style="border:1px solid #94A3B8;padding:6px;">SL</th>
-            <th style="border:1px solid #94A3B8;padding:6px;">Chi tiết thông số (Specification)</th>
+            <th style="border:1px solid #94A3B8;padding:6px;">Chi tiết thông số</th>
             <th style="border:1px solid #94A3B8;padding:6px;">Ghi chú kỹ thuật</th>
             <th style="border:1px solid #94A3B8;padding:6px;">Thư mục CAD</th>
             <th style="border:1px solid #94A3B8;padding:6px;">Link Google Drive</th>

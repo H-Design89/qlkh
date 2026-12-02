@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>H-Design QLKH — Quản lý Khách hàng &amp; Phiếu Xác Nhận Thiết Kế</title>
-  <link rel="stylesheet" href="styles.css?v=20261201-4" />
+  <link rel="stylesheet" href="styles.css?v=20261202" />
 </head>
 
 <body>
@@ -138,7 +138,7 @@
         <div class="page-header">
           <div>
             <h1>Tổng quan công việc</h1>
-            <p class="subtitle">Quản lý khách hàng và phiếu xác nhận thông số kỹ thuật (Specification) gửi khách hàng
+            <p class="subtitle">Quản lý khách hàng và phiếu xác nhận thông số kỹ thuật gửi khách hàng
             </p>
           </div>
           <div class="header-actions">
@@ -658,7 +658,7 @@
               placeholder="VD: Anh Hùng — 0909 123 456" />
           </div>
           <div class="form-group">
-            <label for="briefHeaderNote">Ghi chú tiêu đề thiết bị (Note)</label>
+            <label for="briefHeaderNote">Lưu ý tiêu đề thiết bị</label>
             <input type="text" id="briefHeaderNote" list="dl_brief_headernote"
               placeholder="VD: Lắp đặt ngoài xưởng, vận hành 24/7..." />
           </div>
@@ -671,7 +671,7 @@
 
         <div class="form-section-title"
           style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-          <span>2. Bảng thông số kỹ thuật (Specification)</span>
+          <span>2. Bảng thông số kỹ thuật</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button type="button" class="btn btn-outline btn-sm" id="btnAddGroupRow"
               title="Thêm 1 hàng gộp cột để phân chia tên loại sản phẩm mới trong cùng phiếu">+ Hàng tên SP (gộp
@@ -699,10 +699,10 @@
           <table class="spec-editor-table">
             <thead>
               <tr>
-                <th style="width:25%">Thông số (Specification) <span class="req">*</span></th>
+                <th style="width:25%">Thông số <span class="req">*</span></th>
                 <th style="width:27%">Giá trị yêu cầu <span class="req">*</span></th>
                 <th style="width:68px;text-align:center">Số lượng</th>
-                <th style="width:23%">Note (Ghi chú dòng)</th>
+                <th style="width:23%">Lưu ý</th>
                 <th style="width:15%;text-align:center">Thứ tự / Nổi bật / Xóa</th>
               </tr>
             </thead>
@@ -866,8 +866,8 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="db.js?v=20261201-6"></script>
-  <script src="app.js?v=20261201-6"></script>
+  <script src="db.js?v=20261202"></script>
+  <script src="app.js?v=20261202"></script>
 </body>
 
 </html>
