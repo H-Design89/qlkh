@@ -12,6 +12,15 @@
     tam_dung: 'Tạm dừng',
   };
 
+  const STATUS_SORT_ORDER = {
+    tiep_nhan: 1,
+    dang_thiet_ke: 2,
+    cho_duyet: 3,
+    chinh_sua: 4,
+    tam_dung: 5,
+    hoan_thanh: 6,
+  };
+
   const PRIORITY_MAP = {
     khan_cap: 'Khẩn cấp',
     cao: 'Cao',
@@ -228,7 +237,13 @@
     if (!r || r.isGroupHeader) return false;
     if (r.key === 'refrigerant') return true;
     const lbl = (r.label || '').toLowerCase();
-    return lbl.includes('môi chất') || lbl.includes('gas lạnh') || lbl.includes('refrigerant');
+    return (
+      lbl.includes('môi chất') ||
+      lbl.includes('gas lạnh') ||
+      lbl.includes('refrigerant') ||
+      lbl.includes('chất tải lạnh') ||
+      lbl.includes('dung dịch')
+    );
   }
 
   /**
@@ -944,7 +959,14 @@
   }
 
   function renderBriefsList() {
-    const filtered = getFilteredBriefs();
+    const filtered = getFilteredBriefs()
+      .slice()
+      .sort((a, b) => {
+        const rankA = STATUS_SORT_ORDER[a.status] || 99;
+        const rankB = STATUS_SORT_ORDER[b.status] || 99;
+        if (rankA !== rankB) return rankA - rankB;
+        return (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '');
+      });
     const container = $('#briefsList');
     const btnC = $('#btnBriefViewCards');
     const btnT = $('#btnBriefViewTable');
@@ -2003,7 +2025,121 @@
     if (!row || row.isGroupHeader) return false;
     if (row.key === 'temp') return true;
     const lbl = (row.label || '').toLowerCase();
-    return lbl.includes('te / t') || lbl.includes('t room') || lbl.includes('nhiệt độ');
+    return (
+      lbl.includes('te / t') ||
+      lbl.includes('t room') ||
+      lbl.includes('nhiệt độ') ||
+      lbl.includes('tin') ||
+      lbl.includes('tout') ||
+      lbl.includes('t in') ||
+      lbl.includes('t out') ||
+      lbl.includes('t vào') ||
+      lbl.includes('t ra')
+    );
+  }
+
+  function isWaterMediumVal(val) {
+    const low = String(val || '').trim().toLowerCase();
+    if (!low) return false;
+    if (/(glycol|brine|nước muối|muối|cồn|alcohol|chống đông|antifreeze|\bpg\b|\beg\b)/i.test(low)) {
+      return false;
+    }
+    return /(nước|nuoc|water|chilled|\bchw\b|h2o)/i.test(low);
+  }
+
+  function extractTempsFromStr(val) {
+    const str = String(val || '').trim();
+    if (!str) return [];
+    const matches = str.match(/[+-]?\d+(?:[.,]\d+)?/g) || [];
+    return matches
+      .map((m) => parseFloat(m.replace(',', '.')))
+      .filter((n) => Number.isFinite(n));
+  }
+
+  function getWaterGlycolWarnings(specs, fallbackTitle = '') {
+    const list = Array.isArray(specs) ? specs : [];
+    const sections = [];
+    let current = { name: (fallbackTitle || '').trim() || 'Thiết bị', rows: [] };
+    list.forEach((s, idx) => {
+      if (s && s.isGroupHeader) {
+        if (current.rows.length > 0) sections.push(current);
+        current = { name: (s.label || '').trim() || 'Nhóm sản phẩm', rows: [] };
+      } else if (s) {
+        current.rows.push({ row: s, idx });
+      }
+    });
+    if (current.rows.length > 0) sections.push(current);
+
+    const warnings = [];
+    const multiSection = sections.length > 1;
+    sections.forEach((sec) => {
+      const refEntry = sec.rows.find(({ row }) => isRefrigerantSpecRow(row) && isWaterMediumVal(row.value));
+      if (!refEntry) return;
+      const tempEntries = sec.rows.filter(({ row }) => isTempSpecRow(row) && (row.value || '').trim());
+      tempEntries.forEach(({ row: tRow, idx: tIdx }) => {
+        const temps = extractTempsFromStr(tRow.value);
+        const lowTemps = temps.filter((t) => t < 4);
+        if (lowTemps.length > 0) {
+          warnings.push({
+            groupName: multiSection ? sec.name : '',
+            refRowIdx: refEntry.idx,
+            tempRowIdx: tIdx,
+            medium: (refEntry.row.value || '').trim(),
+            tempLabel: (tRow.label || 'Nhiệt độ Tin/Tout').trim(),
+            tempValue: (tRow.value || '').trim(),
+            minTemp: Math.min(...lowTemps),
+          });
+        }
+      });
+    });
+    return warnings;
+  }
+
+  function buildWaterGlycolWarningHtml(warnings) {
+    if (!warnings || warnings.length === 0) return '';
+    const itemsHtml = warnings
+      .map(
+        (w) =>
+          `<li>${w.groupName ? `<strong>${esc(w.groupName)}</strong> — ` : ''}Môi chất <strong>${esc(w.medium)}</strong>, <strong>${esc(w.tempLabel)}</strong> = <strong>${esc(w.tempValue)}</strong> (có giá trị <strong>${w.minTemp}°C &lt; 4°C</strong>).</li>`
+      )
+      .join('');
+    return `
+      <div class="water-glycol-alert-title">
+        <span>⚠️ Cảnh báo nhiệt độ nước &lt; 4°C — Kiểm tra pha Glycol!</span>
+      </div>
+      <div>Phát hiện chạy <strong>Nước / Nước lạnh</strong> với nhiệt độ <strong>Tin/Tout dưới 4°C</strong> (nguy cơ đóng băng dàn). Vui lòng <strong>hỏi lại khách hàng có pha Glycol (hoặc chất chống đông) không</strong> trước khi chốt thiết kế:</div>
+      <ul>${itemsHtml}</ul>
+    `;
+  }
+
+  function refreshWaterGlycolWarning() {
+    const box = $('#waterGlycolAlert');
+    const titleVal = ($('#briefTitle') ? $('#briefTitle').value : '').trim();
+    const warnings = getWaterGlycolWarnings(state.formSpecs, titleVal);
+
+    $$('#specRowsBody input.field-water-warn').forEach((inp) => {
+      inp.classList.remove('field-water-warn');
+      inp.removeAttribute('title');
+    });
+
+    warnings.forEach((w) => {
+      const refInp = document.querySelector(
+        `#specRowsBody input[data-spec-field="value"][data-spec-idx="${w.refRowIdx}"]`
+      );
+      if (refInp) {
+        refInp.classList.add('field-water-warn');
+        refInp.title = `⚠️ Nhiệt độ ${w.tempLabel} = ${w.tempValue} (< 4°C) — Hỏi lại khách hàng có pha Glycol không!`;
+      }
+    });
+
+    if (!box) return;
+    if (warnings.length === 0) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+    } else {
+      box.innerHTML = buildWaterGlycolWarningHtml(warnings);
+      box.style.display = 'block';
+    }
   }
 
   function extractTrFromTempStr(val) {
@@ -2090,6 +2226,7 @@
         <td style="text-align:center;white-space:nowrap">
           <button type="button" class="row-move-btn" data-move-spec-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Đưa lên">↑</button>
           <button type="button" class="row-move-btn" data-move-spec-down="${idx}" ${idx === total - 1 ? 'disabled' : ''} title="Đưa xuống">↓</button>
+          <button type="button" class="row-move-btn row-copy-btn" data-copy-spec-group="${idx}" title="Copy cả nhóm sản phẩm này"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
           <button type="button" class="icon-btn" style="width:24px;height:24px;font-size:17px" data-remove-spec-row="${idx}" title="Xóa dòng">&times;</button>
         </td>
       </tr>`;
@@ -2151,6 +2288,7 @@
         <td style="text-align:center;white-space:nowrap">
           <button type="button" class="row-move-btn" data-move-spec-up="${idx}" ${idx === 0 ? 'disabled' : ''} title="Đưa lên">↑</button>
           <button type="button" class="row-move-btn" data-move-spec-down="${idx}" ${idx === total - 1 ? 'disabled' : ''} title="Đưa xuống">↓</button>
+          <button type="button" class="row-move-btn row-copy-btn" data-copy-spec-row="${idx}" title="Copy / nhân bản dòng này"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
           ${isCap
             ? `<select class="cap-color-select" data-spec-capcolor="${idx}" title="Chọn màu hàng công suất">
                    <option value="thiet_ke" ${capCol === 'thiet_ke' ? 'selected' : ''}>🟡 Vàng</option>
@@ -2164,6 +2302,7 @@
       </tr>`;
       })
       .join('');
+    refreshWaterGlycolWarning();
   }
 
   function renderFormChecklist() {
@@ -3731,6 +3870,41 @@
         return;
       }
 
+      const copyRow = e.target.closest('[data-copy-spec-row]');
+      if (copyRow) {
+        const i = Number(copyRow.dataset.copySpecRow);
+        if (state.formSpecs[i]) {
+          const cloned = { ...state.formSpecs[i] };
+          delete cloned.isPrimaryQtyRow;
+          state.formSpecs.splice(i + 1, 0, cloned);
+          renderSpecEditorRows();
+          updateFormCompletenessIndicator(false);
+          toast('Đã copy dòng thông số', 'success');
+        }
+        return;
+      }
+
+      const copyGroup = e.target.closest('[data-copy-spec-group]');
+      if (copyGroup) {
+        const startIdx = Number(copyGroup.dataset.copySpecGroup);
+        if (state.formSpecs[startIdx] && state.formSpecs[startIdx].isGroupHeader) {
+          let endIdx = startIdx + 1;
+          while (endIdx < state.formSpecs.length && !state.formSpecs[endIdx].isGroupHeader) {
+            endIdx++;
+          }
+          const clonedBlock = state.formSpecs.slice(startIdx, endIdx).map((r) => {
+            const c = { ...r };
+            delete c.isPrimaryQtyRow;
+            return c;
+          });
+          state.formSpecs.splice(endIdx, 0, ...clonedBlock);
+          renderSpecEditorRows();
+          updateFormCompletenessIndicator(false);
+          toast(`Đã copy nhóm "${state.formSpecs[startIdx].label || 'Sản phẩm'}" (${clonedBlock.length} dòng)`, 'success');
+        }
+        return;
+      }
+
       const pickOpt = e.target.closest('[data-pick-opt-spec]');
       if (pickOpt) {
         const opt = state.optionalSpecs[Number(pickOpt.dataset.pickOptSpec)];
@@ -3836,6 +4010,9 @@
           }
           if (field === 'value' && isTempSpecRow(s)) {
             refreshHumidityHints();
+          }
+          if (field === 'value' || field === 'label') {
+            refreshWaterGlycolWarning();
           }
           updateFormCompletenessIndicator(false);
         }

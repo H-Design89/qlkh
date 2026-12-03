@@ -1529,6 +1529,57 @@ textarea:focus {
   cursor: not-allowed;
 }
 
+.row-copy-btn:hover:not(:disabled) {
+  border-color: #0284c7;
+  color: #0284c7;
+  background: #f0f9ff;
+}
+
+/* Water / Chilled Water < 4°C Glycol Warning Banner */
+.water-glycol-alert {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-left: 4px solid #d97706;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.08);
+}
+
+.water-glycol-alert-title {
+  font-weight: 700;
+  color: #b45309;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.water-glycol-alert ul {
+  margin: 4px 0 0 18px;
+  padding: 0;
+}
+
+.water-glycol-alert li {
+  margin-bottom: 2px;
+}
+
+.spec-editor-table input.field-water-warn {
+  background: #fef3c7 !important;
+  border: 1.5px solid #f59e0b !important;
+  color: #b45309 !important;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.22);
+}
+
+.spec-editor-table input.field-water-warn:focus {
+  border-color: #d97706 !important;
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.28) !important;
+}
+
 /* Spec Sheet Editor & Excel-style Preview Table */
 .spec-sheet-editor-wrap {
   overflow-x: auto;

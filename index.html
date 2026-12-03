@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>H-Design QLKH — Quản lý Khách hàng &amp; Phiếu Xác Nhận Thiết Kế</title>
-  <link rel="stylesheet" href="styles.css?v=20261202" />
+  <link rel="stylesheet" href="styles.css?v=20261203-2" />
 </head>
 
 <body>
@@ -249,6 +249,8 @@
             <option value="R22">R22</option>
             <option value="CO2">CO2</option>
             <option value="Glycol">Glycol</option>
+            <option value="Nước lạnh">Nước lạnh</option>
+            <option value="Nước">Nước</option>
           </select>
           <select id="briefFilterStatus" class="select-input">
             <option value="">Tất cả trạng thái</option>
@@ -695,6 +697,8 @@
           <div class="optional-specs-chips" id="optionalSpecsChips"></div>
         </div>
 
+        <div id="waterGlycolAlert" class="water-glycol-alert" style="display:none"></div>
+
         <div class="spec-sheet-editor-wrap">
           <table class="spec-editor-table">
             <thead>
@@ -702,8 +706,8 @@
                 <th style="width:25%">Thông số <span class="req">*</span></th>
                 <th style="width:27%">Giá trị yêu cầu <span class="req">*</span></th>
                 <th style="width:68px;text-align:center">Số lượng</th>
-                <th style="width:23%">Lưu ý</th>
-                <th style="width:15%;text-align:center">Thứ tự / Nổi bật / Xóa</th>
+                <th style="width:21%">Lưu ý</th>
+                <th style="width:17%;text-align:center">Thứ tự / Copy / Xóa</th>
               </tr>
             </thead>
             <tbody id="specRowsBody"></tbody>
@@ -730,6 +734,8 @@
           <option value="R22"></option>
           <option value="CO2"></option>
           <option value="Glycol"></option>
+          <option value="Nước lạnh"></option>
+          <option value="Nước"></option>
         </datalist>
         <datalist id="listTubes">
           <option value="Inox 304"></option>
@@ -866,8 +872,8 @@
   <!-- TOAST CONTAINER -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <script src="db.js?v=20261202"></script>
-  <script src="app.js?v=20261202"></script>
+  <script src="db.js?v=20261203-3"></script>
+  <script src="app.js?v=20261203-3"></script>
 </body>
 
 </html>
