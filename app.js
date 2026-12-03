@@ -1404,7 +1404,7 @@
       </html>`;
 
     const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-    triggerDownload(blob, `Tong_Hop_QLKH_${titleSuffix}.xls`);
+    triggerDownload(blob, `Tong_Hop_DesignBrief_${titleSuffix}.xls`);
     toast(`Đã xuất bảng tổng hợp Excel (${list.length} phiếu, ${exportRows.length} hạng mục)!`, 'success');
   }
 
@@ -3428,7 +3428,7 @@
       const data = await QLKHDB.exportAll();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const dateStamp = new Date().toISOString().slice(0, 10);
-      triggerDownload(blob, `HDesign_QLKH_Backup_${dateStamp}.json`);
+      triggerDownload(blob, `HDesign_DesignBrief_Backup_${dateStamp}.json`);
       closeModal('modalBackupExport');
       toast('Đã tải xuống file sao lưu JSON thành công!', 'success');
     } catch (err) {
@@ -3440,7 +3440,7 @@
     const p = state.companyProfile;
     const dateStamp = new Date().toISOString().slice(0, 10);
     const lines = [];
-    lines.push(`# HỒ SƠ DỮ LIỆU KHÁCH HÀNG & PHIẾU YÊU CẦU THIẾT KẾ — ${p.name || 'H-Design QLKH'}`);
+    lines.push(`# HỒ SƠ DỮ LIỆU KHÁCH HÀNG & PHIẾU YÊU CẦU THIẾT KẾ — ${p.name || 'H-Design — Design Brief'}`);
     lines.push(`- Ngày xuất dữ liệu: ${formatDate(dateStamp)}`);
     lines.push(`- Tổng số khách hàng: ${state.customers.length}`);
     lines.push(`- Tổng số phiếu yêu cầu thiết kế: ${state.briefs.length}`);
@@ -3510,7 +3510,7 @@
     }
 
     const blob = new Blob(['\ufeff', lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
-    triggerDownload(blob, `HDesign_QLKH_NotebookLM_${dateStamp}.md`);
+    triggerDownload(blob, `HDesign_DesignBrief_NotebookLM_${dateStamp}.md`);
     closeModal('modalBackupExport');
     toast('Đã xuất file Markdown (.md) chuẩn cho NotebookLM!', 'success');
   }
@@ -3565,7 +3565,7 @@
       <div class="print-header">
         <div>
           <h2 style="margin:0">HỒ SƠ TỔNG HỢP KHÁCH HÀNG &amp; YÊU CẦU THIẾT KẾ</h2>
-          <div style="font-size:12px;color:#475569">${esc(p.name || 'H-Design QLKH')} • Dữ liệu xuất ngày ${formatDate(dateStamp)}</div>
+          <div style="font-size:12px;color:#475569">${esc(p.name || 'H-Design — Design Brief')} • Dữ liệu xuất ngày ${formatDate(dateStamp)}</div>
         </div>
         <div style="text-align:right;font-size:12px">
           <div>Khách hàng: <strong>${state.customers.length}</strong></div>
@@ -3693,7 +3693,7 @@
       </html>`;
 
     const blob = new Blob(['\ufeff', html], { type: 'application/vnd.ms-excel;charset=utf-8' });
-    triggerDownload(blob, `HDesign_QLKH_FullData_${dateStamp}.xls`);
+    triggerDownload(blob, `HDesign_DesignBrief_FullData_${dateStamp}.xls`);
     closeModal('modalBackupExport');
     toast('Đã xuất toàn bộ dữ liệu ra file Excel (.xls)!', 'success');
   }
