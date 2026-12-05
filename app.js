@@ -2021,6 +2021,13 @@
     return lbl.includes('độ ẩm') || lbl.includes('humidity') || lbl.includes('rh');
   }
 
+  function isBufferRoomSpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'buffer_room') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl.includes('phòng đệm') || lbl.includes('phong dem');
+  }
+
   function isTempSpecRow(row) {
     if (!row || row.isGroupHeader) return false;
     if (row.key === 'temp') return true;
@@ -2242,8 +2249,9 @@
               ? 'row-highlight'
               : '';
         const isHum = isHumiditySpecRow(row);
+        const isBuf = !isHum && isBufferRoomSpecRow(row);
         const recHum = isHum ? getRecommendedHumidityForRow(idx) : '';
-        const valListId = isHum ? 'listHumidity' : row.datalist || specSlug(row.label);
+        const valListId = isHum ? 'listHumidity' : isBuf ? 'listBufferRoom' : row.datalist || specSlug(row.label);
         const rowQtyVal = row.qty !== undefined && row.qty !== '' ? row.qty : isCap ? headerQty : '';
         const valCellHtml = isHum
           ? `<div class="hum-input-wrap">
@@ -2267,7 +2275,27 @@
                 </table>
               </div>
             </div>`
-          : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
+          : isBuf
+            ? `<div class="hum-input-wrap">
+                <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Có / Không')}" />
+                <button type="button" class="hum-info-btn" data-toggle-buf-info="${idx}" title="Xem gợi ý thiết kế theo Phòng đệm">i</button>
+                <div class="hum-popover" data-buf-hint-idx="${idx}">
+                  <div class="hum-popover-title">
+                    <span>Gợi ý thiết kế Phòng đệm</span>
+                    <span style="font-size:10.5px;font-weight:500;color:var(--text-muted)">Nhấn để chọn</span>
+                  </div>
+                  <table class="hum-popover-table">
+                    <thead>
+                      <tr><th>Phòng đệm</th><th style="text-align:right">Gợi ý thiết kế</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr class="recommended" data-pick-buf="${idx}" data-buf-val="Không" data-buf-note="Thiết kế khe lá thưa"><td><strong>Không</strong></td><td style="text-align:right"><strong>Thiết kế khe lá thưa</strong></td></tr>
+                      <tr data-pick-buf="${idx}" data-buf-val="Có" data-buf-note=""><td><strong>Có</strong></td><td style="text-align:right">Khe lá tiêu chuẩn</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>`
+            : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
         return `
       <tr class="${rowCls}" data-spec-row-idx="${idx}">
         <td>
@@ -3813,6 +3841,62 @@
         return;
       }
 
+      const toggleBuf = e.target.closest('[data-toggle-buf-info]');
+      if (toggleBuf) {
+        const idx = toggleBuf.dataset.toggleBufInfo;
+        const pop = document.querySelector(`.hum-popover[data-buf-hint-idx="${idx}"]`);
+        const wasOpen = pop && pop.classList.contains('open');
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        if (pop && !wasOpen) {
+          const rect = toggleBuf.getBoundingClientRect();
+          const popW = 268;
+          const left = Math.max(10, Math.min(rect.right - popW, window.innerWidth - popW - 10));
+          const spaceBelow = window.innerHeight - rect.bottom;
+          pop.style.left = `${left}px`;
+          if (spaceBelow < 150 && rect.top > 150) {
+            pop.style.top = `${rect.top - 135}px`;
+          } else {
+            pop.style.top = `${rect.bottom + 6}px`;
+          }
+          pop.classList.add('open');
+          toggleBuf.classList.add('active');
+        }
+        return;
+      }
+
+      const pickBuf = e.target.closest('[data-pick-buf]');
+      if (pickBuf) {
+        const idx = Number(pickBuf.dataset.pickBuf);
+        const val = pickBuf.dataset.bufVal || '';
+        const noteSuggestion = pickBuf.dataset.bufNote || '';
+        if (state.formSpecs[idx]) {
+          state.formSpecs[idx].value = val;
+          const inp = document.querySelector(`#specRowsBody input[data-spec-field="value"][data-spec-idx="${idx}"]`);
+          if (inp) {
+            inp.value = val;
+            inp.classList.remove('field-invalid');
+          }
+          const noteInp = document.querySelector(`#specRowsBody input[data-spec-field="note"][data-spec-idx="${idx}"]`);
+          if (noteSuggestion && !(state.formSpecs[idx].note || '').trim()) {
+            state.formSpecs[idx].note = noteSuggestion;
+            if (noteInp) noteInp.value = noteSuggestion;
+          } else if (!noteSuggestion && (state.formSpecs[idx].note || '').trim() === 'Thiết kế khe lá thưa') {
+            state.formSpecs[idx].note = '';
+            if (noteInp) noteInp.value = '';
+          }
+          const tr = document.querySelector(`#specRowsBody tr[data-spec-row-idx="${idx}"]`);
+          if (tr) {
+            const isMissing = !(state.formSpecs[idx].label || '').trim() || !val.trim();
+            tr.classList.toggle('row-missing', isMissing);
+          }
+          updateFormCompletenessIndicator(false);
+        }
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        return;
+      }
+
       const pickHum = e.target.closest('[data-pick-humidity]');
       if (pickHum) {
         const idx = Number(pickHum.dataset.pickHumidity);
@@ -4010,6 +4094,17 @@
           }
           if (field === 'value' && isTempSpecRow(s)) {
             refreshHumidityHints();
+          }
+          if (field === 'value' && isBufferRoomSpecRow(s)) {
+            const vLow = (s.value || '').trim().toLowerCase();
+            const noteInp = tr && tr.querySelector('[data-spec-field="note"]');
+            if ((vLow === 'không' || vLow === 'khong' || vLow === 'ko' || vLow === 'no') && !(s.note || '').trim()) {
+              s.note = 'Thiết kế khe lá thưa';
+              if (noteInp) noteInp.value = s.note;
+            } else if ((vLow === 'có' || vLow === 'co' || vLow === 'yes') && (s.note || '').trim() === 'Thiết kế khe lá thưa') {
+              s.note = '';
+              if (noteInp) noteInp.value = '';
+            }
           }
           if (field === 'value' || field === 'label') {
             refreshWaterGlycolWarning();

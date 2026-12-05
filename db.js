@@ -35,6 +35,7 @@ const PRODUCT_TEMPLATES = {
       { key: 'defrost', label: 'Xả đá', value: '', note: '', highlight: false, datalist: 'listDefrost' },
       { key: 'fan', label: 'Quạt', value: '', note: '', highlight: false, datalist: 'listFans' },
       { key: 'air_throw', label: 'Khoảng thổi xa (m)', value: '', note: '', highlight: false, placeholder: 'VD: 25 m', datalist: '' },
+      { key: 'buffer_room', label: 'Phòng đệm', value: '', note: '', highlight: false, placeholder: 'VD: Có / Không (không có → khe lá thưa)', datalist: 'listBufferRoom' },
     ],
   },
   dan_ngung: {
@@ -90,6 +91,7 @@ const DEFAULT_SPEC_TEMPLATE = [
 
 const DEFAULT_OPTIONAL_SPECS = [
   { key: 'room_size', label: 'Kích thước lọt lòng phòng', placeholder: 'VD: W4100 x H2700' },
+  { key: 'buffer_room', label: 'Phòng đệm', placeholder: 'VD: Có / Không (không có → khe lá thưa)' },
   { key: 'fin_pitch', label: 'Bước cánh (Fin pitch)', placeholder: 'VD: 8 / 10 / 12 mm' },
   { key: 'air_flow', label: 'Lưu lượng gió (m³/h)', placeholder: 'VD: 45.000 m³/h' },
   { key: 'casing', label: 'Vỏ dàn (Casing)', placeholder: 'VD: Inox 304 / Nhôm / Sơn tĩnh điện' },
