@@ -3140,3 +3140,66 @@ textarea:focus {
 .hum-popover-table tbody tr:last-child td {
   border-bottom: none;
 }
+
+/* Quick filter button (Tiếp nhận) */
+.quick-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.quick-filter-btn:hover {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+.quick-filter-btn .qf-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2563eb;
+  flex-shrink: 0;
+}
+
+.quick-filter-btn .qf-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 800;
+  border: 1px solid #bfdbfe;
+}
+
+.quick-filter-btn.active {
+  background: #2563eb;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(37, 99, 235, 0.28);
+}
+
+.quick-filter-btn.active .qf-dot {
+  background: #bbf7d0;
+}
+
+.quick-filter-btn.active .qf-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+}

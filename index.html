@@ -261,6 +261,12 @@
             <option value="hoan_thanh">Hoàn thành</option>
             <option value="tam_dung">Tạm dừng</option>
           </select>
+          <button type="button" class="quick-filter-btn" id="btnQuickFilterTiepNhan"
+            title="Bấm để lọc nhanh các phiếu đang ở trạng thái Tiếp nhận">
+            <span class="qf-dot"></span>
+            <span>Tiếp nhận</span>
+            <span class="qf-count" id="quickFilterTiepNhanCount">0</span>
+          </button>
           <select id="briefFilterCustomer" class="select-input">
             <option value="">Tất cả Cty</option>
           </select>
@@ -328,6 +334,12 @@
             </svg>
             <input type="text" id="projectSearch" placeholder="Tìm theo tên dự án, công ty khách hàng, thiết bị..." />
           </div>
+          <button type="button" class="quick-filter-btn" id="btnProjectFilterTiepNhan"
+            title="Bấm để lọc nhanh các dự án có thẻ Tiếp nhận">
+            <span class="qf-dot"></span>
+            <span>Tiếp nhận</span>
+            <span class="qf-count" id="projectFilterTiepNhanCount">0</span>
+          </button>
         </div>
 
         <div id="projectsList" class="projects-stack"></div>

@@ -958,7 +958,26 @@
     renderBriefsList();
   }
 
+  function syncQuickFilterTiepNhanBtns() {
+    const tiepNhanCount = state.briefs.filter((b) => b.status === 'tiep_nhan').length;
+    const btnBrief = $('#btnQuickFilterTiepNhan');
+    const cntBrief = $('#quickFilterTiepNhanCount');
+    if (cntBrief) cntBrief.textContent = tiepNhanCount;
+    if (btnBrief) {
+      const statusSel = $('#briefFilterStatus');
+      btnBrief.classList.toggle('active', Boolean(statusSel && statusSel.value === 'tiep_nhan'));
+    }
+    const btnProj = $('#btnProjectFilterTiepNhan');
+    const cntProj = $('#projectFilterTiepNhanCount');
+    const projTiepNhanCount = state.briefs.filter((b) => b.status === 'tiep_nhan' && (b.projectName || '').trim()).length;
+    if (cntProj) cntProj.textContent = projTiepNhanCount;
+    if (btnProj) {
+      btnProj.classList.toggle('active', Boolean(state.projectOnlyTiepNhan));
+    }
+  }
+
   function renderBriefsList() {
+    syncQuickFilterTiepNhanBtns();
     const filtered = getFilteredBriefs()
       .slice()
       .sort((a, b) => {
@@ -1097,7 +1116,8 @@
     const map = new Map();
     for (const b of state.briefs) {
       const proj = (b.projectName || '').trim();
-      const key = `${b.customerId}::${proj || '__NO_PROJECT__'}`;
+      if (!proj) continue;
+      const key = `${b.customerId}::${proj}`;
       if (!map.has(key)) {
         map.set(key, {
           key,
@@ -1108,26 +1128,27 @@
       }
       map.get(key).briefs.push(b);
     }
-    return Array.from(map.values()).sort((a, b) => {
-      // Named projects first, then by latest updated brief
-      if (Boolean(a.projectName) !== Boolean(b.projectName)) return a.projectName ? -1 : 1;
-      return b.briefs.length - a.briefs.length;
-    });
+    return Array.from(map.values()).sort((a, b) => b.briefs.length - a.briefs.length);
   }
 
   function renderProjectsList() {
+    syncQuickFilterTiepNhanBtns();
     const groups = buildProjectGroups();
     const namedCount = groups.filter((g) => g.projectName).length;
     const badge = $('#badgeProjectCount');
     if (badge) badge.textContent = namedCount;
 
     const q = ($('#projectSearch') ? $('#projectSearch').value : '').trim().toLowerCase();
-    const filtered = groups.filter((g) => {
-      if (!q) return true;
-      const comp = getCustomerCompanyOnly(g.customerId).toLowerCase();
-      const titles = g.briefs.map((b) => `${b.code} ${b.title}`).join(' ').toLowerCase();
-      return `${g.projectName} ${comp} ${titles}`.toLowerCase().includes(q);
-    });
+    const onlyTN = Boolean(state.projectOnlyTiepNhan);
+    const filtered = groups
+      .map((g) => (onlyTN ? { ...g, briefs: g.briefs.filter((b) => b.status === 'tiep_nhan') } : g))
+      .filter((g) => {
+        if (onlyTN && g.briefs.length === 0) return false;
+        if (!q) return true;
+        const comp = getCustomerCompanyOnly(g.customerId).toLowerCase();
+        const titles = g.briefs.map((b) => `${b.code} ${b.title}`).join(' ').toLowerCase();
+        return `${g.projectName} ${comp} ${titles}`.toLowerCase().includes(q);
+      });
 
     const container = $('#projectsList');
     if (!container) return;
@@ -4418,6 +4439,20 @@
     $('#briefFilterEquip').addEventListener('change', renderBriefsList);
     $('#briefFilterRef').addEventListener('change', renderBriefsList);
     $('#briefFilterStatus').addEventListener('change', renderBriefsList);
+    if ($('#btnQuickFilterTiepNhan')) {
+      $('#btnQuickFilterTiepNhan').onclick = () => {
+        const sel = $('#briefFilterStatus');
+        if (!sel) return;
+        sel.value = sel.value === 'tiep_nhan' ? '' : 'tiep_nhan';
+        renderBriefsList();
+      };
+    }
+    if ($('#btnProjectFilterTiepNhan')) {
+      $('#btnProjectFilterTiepNhan').onclick = () => {
+        state.projectOnlyTiepNhan = !state.projectOnlyTiepNhan;
+        renderProjectsList();
+      };
+    }
     $('#briefFilterCustomer').addEventListener('change', renderBriefsList);
     $('#briefFilterPriority').addEventListener('change', renderBriefsList);
     $('#briefFilterDateFrom').addEventListener('change', renderBriefsList);
