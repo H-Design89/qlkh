@@ -4,8 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Design Brief — H-Design | Tiếp nhận Yêu cầu Thiết kế</title>
-  <link rel="stylesheet" href="styles.css?v=20261203-2" />
+  <title>Design Information — H-Design | Tiếp nhận Yêu cầu Thiết kế</title>
+  <link rel="icon" type="image/x-icon" href="icon%20DI.ico" />
+  <link rel="icon" type="image/png" href="icon%20DI.png" />
+  <link rel="apple-touch-icon" href="icon%20DI.png" />
+  <link rel="stylesheet" href="styles.css?v=20261207-1" />
 </head>
 
 <body>
@@ -19,7 +22,7 @@
           <line x1="3" y1="18" x2="21" y2="18"></line>
         </svg>
       </button>
-      <div class="mobile-brand">Design <span>Brief</span></div>
+      <div class="mobile-brand"><img src="icon%20DI.png" alt="" class="mobile-brand-icon" />Design <span>Information</span></div>
       <button class="btn btn-primary btn-sm" id="btnMobileNewBrief">+ Phiếu mới</button>
     </header>
 
@@ -29,14 +32,10 @@
     <aside class="sidebar" id="sidebar">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
-            <path d="M2 17l10 5 10-5"></path>
-            <path d="M2 12l10 5 10-5"></path>
-          </svg>
+          <img src="icon%20DI.png" alt="Design Information" class="brand-logo-img" />
         </div>
         <div>
-          <div class="brand-name">Design Brief</div>
+          <div class="brand-name">Design Information</div>
           <div class="brand-sub">H-Design • Yêu cầu thiết kế</div>
         </div>
       </div>
@@ -388,7 +387,7 @@
             <div class="export-opt-icon">💾</div>
             <div class="export-opt-text">
               <div class="export-opt-title">Sao lưu chuẩn phần mềm (.JSON)</div>
-              <div class="export-opt-desc">Dùng để <strong>Khôi phục</strong> lại toàn bộ dữ liệu vào Design Brief.
+              <div class="export-opt-desc">Dùng để <strong>Khôi phục</strong> lại toàn bộ dữ liệu vào Design Information.
               </div>
             </div>
           </button>
@@ -596,7 +595,10 @@
           <div class="form-group">
             <label for="briefTemplate">Mẫu phiếu (Dòng sản phẩm)</label>
             <select id="briefTemplate">
-              <option value="dan_lanh_dong_gio">Dàn lạnh / FCU / Đông gió</option>
+              <option value="dan_lanh_dong_gio">Dàn lạnh / FCU chạy gas</option>
+              <option value="fcu">FCU (Nước lạnh / Glycol)</option>
+              <option value="dong_gio">Đông gió (Thổi nóc / Thổi thẳng / Dạng treo)</option>
+              <option value="iqf">Dàn coil IQF</option>
               <option value="dan_ngung">Dàn ngưng bay hơi / Giải nhiệt gió</option>
               <option value="cum_may">Cụm máy nén dàn ngưng</option>
               <option value="cap_dong_iqf">Tủ đông tiếp xúc / Băng chuyền IQF</option>

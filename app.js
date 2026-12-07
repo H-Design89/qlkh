@@ -1996,6 +1996,8 @@
       $('#briefDescription').value = brief.description || '';
     } else {
       const today = getTodayDateStr();
+      const initTpl = QLKHDB.PRODUCT_TEMPLATES[tplId] || QLKHDB.PRODUCT_TEMPLATES.dan_lanh_dong_gio;
+      $('#briefTitle').value = initTpl.defaultTitle || (initTpl.equipSuggestions && initTpl.equipSuggestions[0]) || '';
       $('#briefReceivedDate').value = today;
       $('#briefDeadline').value = addDaysToDateStr(today, 1);
       $('#briefDeadline').dataset.autoSynced = '1';
@@ -2170,7 +2172,7 @@
     }
   }
 
-  function extractTrFromTempStr(val) {
+  function extractTrFromTempStr(val, label = '') {
     const str = String(val || '').trim();
     if (!str) return null;
     // Match explicit "Tr = -20" or "T room: +5"
@@ -2182,6 +2184,12 @@
       const afterSlash = str.slice(slashIdx + 1);
       const mAfter = afterSlash.match(/([+-]?\d+(?:[.,]\d+)?)/);
       if (mAfter) return parseFloat(mAfter[1].replace(',', '.'));
+    }
+    // Standalone "T room (°C)" row (e.g. FCU) -> parse single number directly
+    const lbl = String(label || '').toLowerCase();
+    if ((lbl.includes('t room') || lbl.includes('troom')) && !lbl.includes('te')) {
+      const mSingle = str.match(/([+-]?\d+(?:[.,]\d+)?)/);
+      if (mSingle) return parseFloat(mSingle[1].replace(',', '.'));
     }
     return null;
   }
@@ -2212,7 +2220,7 @@
     }
     for (let i = start; i < end; i++) {
       if (isTempSpecRow(state.formSpecs[i])) {
-        const tr = extractTrFromTempStr(state.formSpecs[i].value);
+        const tr = extractTrFromTempStr(state.formSpecs[i].value, state.formSpecs[i].label);
         if (tr !== null) return suggestHumidityByTr(tr);
       }
     }
@@ -3489,7 +3497,7 @@
     const p = state.companyProfile;
     const dateStamp = new Date().toISOString().slice(0, 10);
     const lines = [];
-    lines.push(`# HỒ SƠ DỮ LIỆU KHÁCH HÀNG & PHIẾU YÊU CẦU THIẾT KẾ — ${p.name || 'H-Design — Design Brief'}`);
+    lines.push(`# HỒ SƠ DỮ LIỆU KHÁCH HÀNG & PHIẾU YÊU CẦU THIẾT KẾ — ${p.name || 'H-Design — Design Information'}`);
     lines.push(`- Ngày xuất dữ liệu: ${formatDate(dateStamp)}`);
     lines.push(`- Tổng số khách hàng: ${state.customers.length}`);
     lines.push(`- Tổng số phiếu yêu cầu thiết kế: ${state.briefs.length}`);
@@ -3614,7 +3622,7 @@
       <div class="print-header">
         <div>
           <h2 style="margin:0">HỒ SƠ TỔNG HỢP KHÁCH HÀNG &amp; YÊU CẦU THIẾT KẾ</h2>
-          <div style="font-size:12px;color:#475569">${esc(p.name || 'H-Design — Design Brief')} • Dữ liệu xuất ngày ${formatDate(dateStamp)}</div>
+          <div style="font-size:12px;color:#475569">${esc(p.name || 'H-Design — Design Information')} • Dữ liệu xuất ngày ${formatDate(dateStamp)}</div>
         </div>
         <div style="text-align:right;font-size:12px">
           <div>Khách hàng: <strong>${state.customers.length}</strong></div>
@@ -4181,6 +4189,11 @@
           const hasFilled = state.formSpecs.some((s) => (s.value || '').trim() !== '');
           if (!hasFilled || confirm(`Đổi sang mẫu "${tpl.name}" sẽ thay đổi danh sách dòng thông số mặc định. Tiếp tục?`)) {
             state.formSpecs = tpl.specs.map((s) => ({ ...s }));
+            const titleInput = $('#briefTitle');
+            if (titleInput) {
+              titleInput.value = tpl.defaultTitle || (tpl.equipSuggestions && tpl.equipSuggestions[0]) || '';
+              titleInput.classList.remove('field-invalid');
+            }
             applyEquipSuggestionsForTemplate(tplId);
             renderSpecEditorRows();
             renderOptionalSpecsChips();
