@@ -2051,6 +2051,99 @@
     return lbl.includes('phòng đệm') || lbl.includes('phong dem');
   }
 
+  function isAirThrowSpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'air_throw') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl.includes('khoảng thổi') || lbl.includes('thổi xa') || lbl.includes('air throw');
+  }
+
+  const AIR_THROW_TABLES = {
+    maer: [
+      { fan: 'M350', tua: '', noDhg: '8', withDhg: '12' },
+      { fan: 'M400', tua: 'Chậm', noDhg: '12', withDhg: '15' },
+      { fan: 'M400', tua: 'Nhanh', noDhg: '15', withDhg: '18' },
+      { fan: 'M450', tua: 'Chậm', noDhg: '12', withDhg: '18' },
+      { fan: 'M450', tua: 'Nhanh', noDhg: '18', withDhg: '23' },
+      { fan: 'M500', tua: 'Chậm', noDhg: '25', withDhg: '27' },
+      { fan: 'M500', tua: 'Nhanh', noDhg: '26', withDhg: '29' },
+      { fan: 'M550', tua: 'Chậm', noDhg: '', withDhg: '' },
+      { fan: 'M550', tua: 'Nhanh', noDhg: '', withDhg: '' },
+      { fan: 'M600', tua: 'Chậm', noDhg: '25', noDhgRed: true, withDhg: '29', withDhgRed: true },
+      { fan: 'M600', tua: 'Nhanh', noDhg: '27', noDhgRed: true, withDhg: '31', withDhgRed: true },
+      { fan: 'M630', tua: 'Chậm', noDhg: '', withDhg: '' },
+      { fan: 'M630', tua: 'Nhanh', noDhg: '30', withDhg: '40' },
+    ],
+    ziehl: [
+      { fan: 'Z400', tua: 'Chậm', noDhg: '10', withDhg: '15' },
+      { fan: 'Z400', tua: 'Nhanh', noDhg: '13', withDhg: '19' },
+      { fan: 'Z450', tua: 'Chậm', noDhg: '13', withDhg: '18', withDhgRed: true },
+      { fan: 'Z450', tua: 'Nhanh', noDhg: '', withDhg: '23' },
+      { fan: 'Z500', tua: 'Chậm', noDhg: '21', withDhg: '25' },
+      { fan: 'Z500', tua: 'Nhanh', noDhg: '25', withDhg: '30' },
+      { fan: 'Z560', tua: 'Chậm', noDhg: '25', withDhg: '29' },
+      { fan: 'Z560', tua: 'Nhanh', noDhg: '27', withDhg: '31' },
+      { fan: 'Z630', tua: 'Chậm', noDhg: '30', noDhgRed: true, withDhg: '35-40', withDhgRed: true },
+      { fan: 'Z630', tua: 'Nhanh', noDhg: '35-40', noDhgRed: true, withDhg: '50' },
+    ],
+  };
+
+  function getFanBrandForRow(rowIdx) {
+    let start = 0;
+    for (let i = rowIdx - 1; i >= 0; i--) {
+      if (state.formSpecs[i] && state.formSpecs[i].isGroupHeader) {
+        start = i + 1;
+        break;
+      }
+    }
+    let end = state.formSpecs.length;
+    for (let i = rowIdx + 1; i < state.formSpecs.length; i++) {
+      if (state.formSpecs[i] && state.formSpecs[i].isGroupHeader) {
+        end = i;
+        break;
+      }
+    }
+    for (let i = start; i < end; i++) {
+      const r = state.formSpecs[i];
+      if (!r || r.isGroupHeader) continue;
+      const lbl = (r.label || '').toLowerCase();
+      if (r.key === 'fan' || lbl.includes('quạt') || lbl.includes('fan')) {
+        const val = (r.value || '').toLowerCase();
+        if (val.includes('ziehl') || val.includes('z4') || val.includes('z5') || val.includes('z6')) return 'ziehl';
+        if (val.includes('maer') || val.includes('m3') || val.includes('m4') || val.includes('m5') || val.includes('m6')) return 'maer';
+      }
+    }
+    return 'maer';
+  }
+
+  function airThrowCellMatchesTarget(cellVal, targetNum) {
+    if (!cellVal || !targetNum || Number.isNaN(targetNum) || targetNum <= 0) return false;
+    const nums = (String(cellVal).match(/\d+(?:[.,]\d+)?/g) || []).map((n) => parseFloat(n.replace(',', '.')));
+    if (nums.length === 0) return false;
+    const maxV = Math.max(...nums);
+    const minV = Math.min(...nums);
+    return targetNum >= minV - 1 && targetNum <= maxV + 2;
+  }
+
+  function buildAirThrowTableBodyHtml(idx, brand, targetNum) {
+    const rows = AIR_THROW_TABLES[brand] || AIR_THROW_TABLES.maer;
+    return rows
+      .map((r) => {
+        const noMatch = airThrowCellMatchesTarget(r.noDhg, targetNum);
+        const withMatch = airThrowCellMatchesTarget(r.withDhg, targetNum);
+        const noNote = `${r.fan}${r.tua ? ' tua ' + r.tua.toLowerCase() : ''} - Không ĐHG`;
+        const withNote = `${r.fan}${r.tua ? ' tua ' + r.tua.toLowerCase() : ''} - Có ĐHG`;
+        const noTd = r.noDhg
+          ? `<td class="air-pick-cell ${r.noDhgRed ? 'air-val-red' : ''} ${noMatch ? 'air-match' : ''}" data-pick-air="${idx}" data-air-val="${esc(r.noDhg)} m" data-air-note="${esc(noNote)}" title="Chọn ${esc(r.noDhg)} m (${esc(noNote)})">${esc(r.noDhg)}</td>`
+          : `<td style="color:var(--text-light)">—</td>`;
+        const withTd = r.withDhg
+          ? `<td class="air-pick-cell ${r.withDhgRed ? 'air-val-red' : ''} ${withMatch ? 'air-match' : ''}" data-pick-air="${idx}" data-air-val="${esc(r.withDhg)} m" data-air-note="${esc(withNote)}" title="Chọn ${esc(r.withDhg)} m (${esc(withNote)})">${esc(r.withDhg)}</td>`
+          : `<td style="color:var(--text-light)">—</td>`;
+        return `<tr><td class="air-fan-col">${esc(r.fan)}</td><td class="air-tua-col">${esc(r.tua || '—')}</td>${noTd}${withTd}</tr>`;
+      })
+      .join('');
+  }
+
   function isTempSpecRow(row) {
     if (!row || row.isGroupHeader) return false;
     if (row.key === 'temp') return true;
@@ -2279,9 +2372,12 @@
               : '';
         const isHum = isHumiditySpecRow(row);
         const isBuf = !isHum && isBufferRoomSpecRow(row);
+        const isAir = !isHum && !isBuf && isAirThrowSpecRow(row);
         const recHum = isHum ? getRecommendedHumidityForRow(idx) : '';
         const valListId = isHum ? 'listHumidity' : isBuf ? 'listBufferRoom' : row.datalist || specSlug(row.label);
         const rowQtyVal = row.qty !== undefined && row.qty !== '' ? row.qty : isCap ? headerQty : '';
+        const airDefaultBrand = isAir ? getFanBrandForRow(idx) : 'maer';
+        const airTargetNum = isAir ? parsePositiveNumber(row.value) : 0;
         const valCellHtml = isHum
           ? `<div class="hum-input-wrap">
               <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />
@@ -2324,7 +2420,39 @@
                   </table>
                 </div>
               </div>`
-            : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
+            : isAir
+              ? `<div class="hum-input-wrap">
+                  <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'VD: 25 m')}" />
+                  <button type="button" class="hum-info-btn" data-toggle-air-info="${idx}" title="Xem bảng gợi ý Khoảng thổi xa theo quạt Maer / Ziehl-Abegg">i</button>
+                  <div class="hum-popover air-throw-popover" data-air-hint-idx="${idx}">
+                    <div class="hum-popover-title">
+                      <span>Bảng Khoảng thổi xa (m)</span>
+                      <span style="font-size:10.5px;font-weight:500;color:var(--text-muted)">Nhấn ô số để chọn</span>
+                    </div>
+                    <div class="air-tabs">
+                      <button type="button" class="air-tab-btn ${airDefaultBrand === 'maer' ? 'active' : ''}" data-air-tab="${idx}" data-air-brand="maer">Quạt Maer (M)</button>
+                      <button type="button" class="air-tab-btn ${airDefaultBrand === 'ziehl' ? 'active' : ''}" data-air-tab="${idx}" data-air-brand="ziehl">Ziehl-Abegg (Z)</button>
+                    </div>
+                    <div class="air-table-scroll">
+                      <table class="air-throw-table">
+                        <thead>
+                          <tr>
+                            <th>Quạt</th>
+                            <th>Tua</th>
+                            <th>Không ĐHG</th>
+                            <th>Có ĐHG</th>
+                          </tr>
+                        </thead>
+                        <tbody data-air-tbody="${idx}">${buildAirThrowTableBodyHtml(idx, airDefaultBrand, airTargetNum)}</tbody>
+                      </table>
+                    </div>
+                    <div class="air-throw-note">
+                      <strong>Lưu ý:</strong> Tốc độ gió tại điểm đo là <strong>0.8–1.0 m/s</strong> và gió cuộn từng đợt không liên tục.<br/>
+                      <span style="opacity:0.9">ĐHG = Định hướng gió • Số <span style="color:#dc2626;font-weight:700">màu đỏ</span> là giá trị tham khảo.</span>
+                    </div>
+                  </div>
+                </div>`
+              : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
         return `
       <tr class="${rowCls}" data-spec-row-idx="${idx}">
         <td>
@@ -3870,6 +3998,84 @@
         return;
       }
 
+      const toggleAir = e.target.closest('[data-toggle-air-info]');
+      if (toggleAir) {
+        const idx = Number(toggleAir.dataset.toggleAirInfo);
+        const pop = document.querySelector(`.hum-popover[data-air-hint-idx="${idx}"]`);
+        const wasOpen = pop && pop.classList.contains('open');
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        if (pop && !wasOpen) {
+          const brand = getFanBrandForRow(idx);
+          const targetNum = parsePositiveNumber(state.formSpecs[idx] ? state.formSpecs[idx].value : '');
+          pop.querySelectorAll('[data-air-tab]').forEach((t) => {
+            t.classList.toggle('active', t.dataset.airBrand === brand);
+          });
+          const tb = pop.querySelector(`[data-air-tbody="${idx}"]`);
+          if (tb) tb.innerHTML = buildAirThrowTableBodyHtml(idx, brand, targetNum);
+
+          const rect = toggleAir.getBoundingClientRect();
+          const popW = Math.min(356, window.innerWidth - 20);
+          const popH = 390;
+          const left = Math.max(10, Math.min(rect.right - popW, window.innerWidth - popW - 10));
+          const spaceBelow = window.innerHeight - rect.bottom;
+          pop.style.left = `${left}px`;
+          if (spaceBelow < popH && rect.top > popH) {
+            pop.style.top = `${Math.max(10, rect.top - popH)}px`;
+          } else {
+            pop.style.top = `${Math.min(rect.bottom + 6, Math.max(10, window.innerHeight - popH - 10))}px`;
+          }
+          pop.classList.add('open');
+          toggleAir.classList.add('active');
+        }
+        return;
+      }
+
+      const airTab = e.target.closest('[data-air-tab]');
+      if (airTab) {
+        const idx = Number(airTab.dataset.airTab);
+        const brand = airTab.dataset.airBrand || 'maer';
+        const pop = airTab.closest('.air-throw-popover');
+        if (pop) {
+          pop.querySelectorAll('[data-air-tab]').forEach((t) => {
+            t.classList.toggle('active', t.dataset.airBrand === brand);
+          });
+          const targetNum = parsePositiveNumber(state.formSpecs[idx] ? state.formSpecs[idx].value : '');
+          const tb = pop.querySelector(`[data-air-tbody="${idx}"]`);
+          if (tb) tb.innerHTML = buildAirThrowTableBodyHtml(idx, brand, targetNum);
+        }
+        return;
+      }
+
+      const pickAir = e.target.closest('[data-pick-air]');
+      if (pickAir) {
+        const idx = Number(pickAir.dataset.pickAir);
+        const val = pickAir.dataset.airVal || '';
+        const noteSuggestion = pickAir.dataset.airNote || '';
+        if (state.formSpecs[idx]) {
+          state.formSpecs[idx].value = val;
+          const inp = document.querySelector(`#specRowsBody input[data-spec-field="value"][data-spec-idx="${idx}"]`);
+          if (inp) {
+            inp.value = val;
+            inp.classList.remove('field-invalid');
+          }
+          const noteInp = document.querySelector(`#specRowsBody input[data-spec-field="note"][data-spec-idx="${idx}"]`);
+          if (noteSuggestion && !(state.formSpecs[idx].note || '').trim()) {
+            state.formSpecs[idx].note = noteSuggestion;
+            if (noteInp) noteInp.value = noteSuggestion;
+          }
+          const tr = document.querySelector(`#specRowsBody tr[data-spec-row-idx="${idx}"]`);
+          if (tr) {
+            const isMissing = !(state.formSpecs[idx].label || '').trim() || !val.trim();
+            tr.classList.toggle('row-missing', isMissing);
+          }
+          updateFormCompletenessIndicator(false);
+        }
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        return;
+      }
+
       const toggleBuf = e.target.closest('[data-toggle-buf-info]');
       if (toggleBuf) {
         const idx = toggleBuf.dataset.toggleBufInfo;
@@ -4509,10 +4715,20 @@
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const openPopovers = $$('.hum-popover.open');
+        if (openPopovers.length > 0) {
+          openPopovers.forEach((p) => p.classList.remove('open'));
+          $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+          return;
+        }
         if ($('#lightbox').classList.contains('open')) {
           closeLightbox();
         } else {
-          $$('.modal-overlay.open').forEach((m) => closeModal(m.id));
+          $$('.modal-overlay.open').forEach((m) => {
+            // Không đóng cửa sổ tạo/chỉnh sửa phiếu bằng phím Esc để tránh mất dữ liệu đang nhập
+            if (m.id === 'modalBrief') return;
+            closeModal(m.id);
+          });
         }
       }
     });
