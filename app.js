@@ -87,6 +87,8 @@
     formChecklist: [],
     formDriveLinks: [],
     activeDetailBriefId: null,
+    activeLogFilter: 'all',
+    activeLogDraftType: 'chat',
     activeLightboxUrl: null,
     activeLightboxFile: null,
   };
@@ -3122,6 +3124,10 @@
   async function openBriefDetail(briefId) {
     const b = state.briefs.find((x) => x.id === briefId);
     if (!b) return;
+    if (state.activeDetailBriefId !== briefId) {
+      state.activeLogFilter = 'all';
+      state.activeLogDraftType = 'chat';
+    }
     state.activeDetailBriefId = briefId;
     const customer = getCustomer(b.customerId);
     const attachments = await QLKHDB.getAttachmentsByBrief(briefId);
@@ -3222,37 +3228,83 @@
       }
       </div>
 
-      <div class="detail-block">
-        <h3>Nhật ký trao đổi &amp; Lịch sử thay đổi yêu cầu</h3>
-        <div class="log-form">
-          <textarea id="inputNewLog" rows="3" placeholder="Ghi chú thay đổi từ khách (Nhấn Enter để xuống dòng, Ctrl+Enter để lưu nhanh)..."></textarea>
-          <button type="button" class="btn btn-primary btn-sm" id="btnAddLog">Ghi nhật ký</button>
-        </div>
-        <div class="log-list" id="detailLogList">
-          ${!b.logs || b.logs.length === 0
-        ? '<div style="color:var(--text-light);font-size:13px">Chưa có nhật ký trao đổi.</div>'
-        : b.logs
+      ${(() => {
+        const allLogs = Array.isArray(b.logs) ? b.logs : [];
+        const chatCount = allLogs.filter((l) => (l.type || 'chat') !== 'design').length;
+        const designCount = allLogs.filter((l) => l.type === 'design').length;
+        const activeFilter = state.activeLogFilter || 'all';
+        const draftType = state.activeLogDraftType || 'chat';
+        const filteredLogs = allLogs
           .map((l, idx) => ({ l, idx }))
-          .reverse()
-          .map(
-            ({ l, idx }) => `
-                <div class="log-item" data-log-index="${idx}">
+          .filter(({ l }) => {
+            const t = l.type === 'design' ? 'design' : 'chat';
+            if (activeFilter === 'design') return t === 'design';
+            if (activeFilter === 'chat') return t === 'chat';
+            return true;
+          })
+          .sort((a, z) => {
+            const pinDiff = (z.l.pinned ? 1 : 0) - (a.l.pinned ? 1 : 0);
+            if (pinDiff !== 0) return pinDiff;
+            return z.idx - a.idx;
+          });
+
+        const listHtml =
+          filteredLogs.length === 0
+            ? `<div style="color:var(--text-light);font-size:13px">${allLogs.length === 0 ? 'Chưa có nhật ký trao đổi hoặc thông tin thiết kế.' : 'Không có mục nào thuộc phân loại đang lọc.'}</div>`
+            : filteredLogs
+                .map(({ l, idx }) => {
+                  const isDesign = l.type === 'design';
+                  const isPinned = Boolean(l.pinned);
+                  return `
+                <div class="log-item ${isDesign ? 'log-item-design' : 'log-item-chat'} ${isPinned ? 'log-item-pinned' : ''}" data-log-index="${idx}">
                   <div class="log-item-header">
-                    <div class="log-time">
-                      ${formatDateTime(l.time)}${l.editedAt ? ` <span class="log-edited">(đã sửa ${formatDateTime(l.editedAt)})</span>` : ''}
+                    <div class="log-item-meta">
+                      <span class="log-type-badge ${isDesign ? 'design' : 'chat'}">${isDesign ? '🛠️ Thông tin thiết kế' : '💬 Trao đổi'}</span>
+                      ${isPinned ? '<span class="log-pin-badge">📌 Đã ghim</span>' : ''}
+                      <span class="log-time">
+                        ${formatDateTime(l.time)}${l.editedAt ? ` <span class="log-edited">(đã sửa ${formatDateTime(l.editedAt)})</span>` : ''}
+                      </span>
                     </div>
                     <div class="log-item-actions">
+                      <button type="button" class="log-action-btn ${isPinned ? 'pinned' : ''}" data-pin-log="${idx}" title="${isPinned ? 'Bỏ ghim mục này' : 'Ghim lên đầu danh sách'}">${isPinned ? 'Bỏ ghim' : '📌 Ghim'}</button>
                       <button type="button" class="log-action-btn" data-edit-log="${idx}" title="Chỉnh sửa nội dung">Sửa</button>
                       <button type="button" class="log-action-btn danger" data-delete-log="${idx}" title="Xóa mục nhật ký này">Xóa</button>
                     </div>
                   </div>
                   <div class="log-text">${esc(l.text)}</div>
-                </div>`
-          )
-          .join('')
-      }
+                </div>`;
+                })
+                .join('');
+
+        return `
+      <div class="detail-block">
+        <div class="log-section-head">
+          <h3>Nhật ký trao đổi &amp; Thông tin thiết kế</h3>
+          <div class="log-filter-bar" role="group" aria-label="Lọc nhật ký">
+            <button type="button" class="log-filter-btn ${activeFilter === 'all' ? 'active' : ''}" data-log-filter="all">Tất cả (${allLogs.length})</button>
+            <button type="button" class="log-filter-btn ${activeFilter === 'chat' ? 'active' : ''}" data-log-filter="chat">💬 Trao đổi (${chatCount})</button>
+            <button type="button" class="log-filter-btn ${activeFilter === 'design' ? 'active' : ''}" data-log-filter="design">🛠️ Thiết kế (${designCount})</button>
+          </div>
         </div>
-      </div>
+        <div class="log-compose-bar">
+          <div class="log-type-toggle" role="group" aria-label="Chọn loại nội dung">
+            <button type="button" class="log-type-btn ${draftType === 'chat' ? 'active chat' : ''}" data-select-log-type="chat">💬 Trao đổi khách</button>
+            <button type="button" class="log-type-btn ${draftType === 'design' ? 'active design' : ''}" data-select-log-type="design">🛠️ Thông tin thiết kế</button>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-outline btn-sm log-tpl-btn" id="btnInsertDesignTplCooler" title="Chèn khung thông tin thiết kế mẫu Dàn lạnh">+ Khung TK Dàn lạnh</button>
+            <button type="button" class="btn btn-outline btn-sm log-tpl-btn" id="btnInsertDesignTplFcu" title="Chèn khung thông tin thiết kế mẫu FCU">+ Khung TK FCU</button>
+          </div>
+        </div>
+        <div class="log-form">
+          <textarea id="inputNewLog" rows="3" placeholder="${draftType === 'design' ? 'Nhập thông tin thiết kế chốt (Model, bước cánh, hàng ống, quạt, lưu ý xưởng... • Ctrl+Enter để lưu)' : 'Ghi chú trao đổi / thay đổi từ khách (Enter để xuống dòng, Ctrl+Enter để lưu nhanh)...'}"></textarea>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddLog">${draftType === 'design' ? 'Lưu thông tin TK' : 'Ghi nhật ký'}</button>
+        </div>
+        <div class="log-list" id="detailLogList">
+          ${listHtml}
+        </div>
+      </div>`;
+      })()}
 
       <div class="modal-footer" style="justify-content:space-between">
         <button class="btn btn-danger-outline" id="btnDeleteBrief">Xóa phiếu này</button>
@@ -3277,17 +3329,128 @@
       toast(`Đã chuyển trạng thái sang "${STATUS_MAP[b.status]}"`, 'success');
     };
 
+    const buildDesignLogTemplate = (kind) => {
+      const compName = getCustomerCompanyOnly(b.customerId);
+      const ctyLine = compName && compName !== '—'
+        ? `${/^cty/i.test(compName) ? compName : 'Cty ' + compName}${b.contactInfo ? ` (${b.contactInfo})` : ''}`
+        : 'Cty ...';
+      const refVal = getSpecVal(b, 'refrigerant');
+      const opVal = getSpecVal(b, 'operation');
+      const capVal = getSpecVal(b, 'capacity');
+      const { items: sumItems } = getBriefProductSummaries(b);
+      const firstQty = (sumItems[0] && sumItems[0].qty) || b.quantity || '1';
+      const tempVal = getSpecVal(b, 'temp');
+      const tubeVal = getSpecVal(b, 'tube');
+      const finsVal = getSpecVal(b, 'fins');
+      const defrostVal = getSpecVal(b, 'defrost');
+      const airThrowVal = getSpecVal(b, 'air_throw');
+      const mediumOpLine = [refVal || (kind === 'fcu' ? 'Nước' : '...'), opVal || (kind === 'fcu' ? 'Bơm' : '...')].join(' / ');
+      const capLine = `Công suất: ${capVal || '...kW'} - ${firstQty} bộ`;
+      const coilLine = `Ống ${tubeVal || '...'} tim ... - lá ${finsVal || '...'}`;
+
+      if (kind === 'fcu') {
+        return [
+          ctyLine,
+          b.title || 'Dàn FCU',
+          mediumOpLine,
+          capLine,
+          'Công suất dự phòng: +%',
+          `Nhiệt nước vào/ra: ${tempVal || '+.../+...'}`,
+          'Nhiệt độ phòng: +... đến +...',
+          coilLine,
+          'Khe lá: ...mm',
+          '... quạt ... - Chậm/Nhanh',
+          'Tốc độ gió: ... m/s (...Pa)',
+          '... mạch (...m/mạch)',
+          `*Định hướng gió (khoảng thổi xa ~${airThrowVal || '...m'})`,
+          '',
+          'Hệ số tiêu chuẩn: 10%',
+        ].join('\n');
+      }
+
+      return [
+        ctyLine,
+        b.title || 'Dàn lạnh kho trữ',
+        mediumOpLine,
+        capLine,
+        'Công suất dự phòng: +%',
+        `Nhiệt độ bay hơi/phòng: ${tempVal || '-.../-...'} (...K)`,
+        coilLine,
+        'Khe lá: ...mm',
+        '... quạt ... - CHẬM/NHANH',
+        'Tốc độ gió: ... m/s (...Pa)',
+        '... mạch (...m/mạch)',
+        `Xả đá: ${defrostVal || '...'}`,
+        '',
+        'Hệ số tiêu chuẩn: 5%',
+      ].join('\n');
+    };
+
+    const updateComposeLogTypeUi = (nextType) => {
+      state.activeLogDraftType = nextType === 'design' ? 'design' : 'chat';
+      $$('#briefDetailBody [data-select-log-type]').forEach((btn) => {
+        const t = btn.dataset.selectLogType;
+        btn.classList.toggle('active', t === state.activeLogDraftType);
+        btn.classList.toggle('chat', t === 'chat' && t === state.activeLogDraftType);
+        btn.classList.toggle('design', t === 'design' && t === state.activeLogDraftType);
+      });
+      const inp = $('#inputNewLog');
+      const addBtn = $('#btnAddLog');
+      if (inp) {
+        inp.placeholder =
+          state.activeLogDraftType === 'design'
+            ? 'Nhập thông tin thiết kế chốt (Model, bước cánh, hàng ống, quạt, lưu ý xưởng... • Ctrl+Enter để lưu)'
+            : 'Ghi chú trao đổi / thay đổi từ khách (Enter để xuống dòng, Ctrl+Enter để lưu nhanh)...';
+      }
+      if (addBtn) {
+        addBtn.textContent = state.activeLogDraftType === 'design' ? 'Lưu thông tin TK' : 'Ghi nhật ký';
+      }
+    };
+
+    $$('#briefDetailBody [data-select-log-type]').forEach((btn) => {
+      btn.onclick = () => updateComposeLogTypeUi(btn.dataset.selectLogType);
+    });
+
+    $$('#briefDetailBody [data-log-filter]').forEach((btn) => {
+      btn.onclick = () => {
+        state.activeLogFilter = btn.dataset.logFilter || 'all';
+        openBriefDetail(briefId);
+      };
+    });
+
+    const insertDesignTpl = (kind) => {
+      updateComposeLogTypeUi('design');
+      const inp = $('#inputNewLog');
+      if (!inp) return;
+      const tplText = buildDesignLogTemplate(kind);
+      const cur = inp.value.trim();
+      inp.value = cur ? `${cur}\n\n${tplText}` : tplText;
+      inp.rows = Math.min(18, Math.max(10, inp.value.split('\n').length + 1));
+      inp.focus();
+    };
+
+    const btnInsertCooler = $('#btnInsertDesignTplCooler');
+    if (btnInsertCooler) btnInsertCooler.onclick = () => insertDesignTpl('cooler');
+    const btnInsertFcu = $('#btnInsertDesignTplFcu');
+    if (btnInsertFcu) btnInsertFcu.onclick = () => insertDesignTpl('fcu');
+
     const submitNewLog = async () => {
       const txt = $('#inputNewLog').value.trim();
       if (!txt) return;
+      const logType = state.activeLogDraftType === 'design' ? 'design' : 'chat';
       b.logs = b.logs || [];
-      b.logs.push({ time: new Date().toISOString(), text: txt });
+      b.logs.push({
+        time: new Date().toISOString(),
+        type: logType,
+        pinned: logType === 'design' && !b.logs.some((x) => x.pinned && x.type === 'design'),
+        text: txt,
+      });
       b.updatedAt = new Date().toISOString();
       await QLKHDB.saveBrief(b);
       await reloadData();
       scheduleCloudPush();
       openBriefDetail(briefId);
-      toast('Đã ghi nhật ký thay đổi', 'success');
+      toast(logType === 'design' ? 'Đã lưu thông tin thiết kế' : 'Đã ghi nhật ký trao đổi', 'success');
     };
 
     $('#btnAddLog').onclick = submitNewLog;
@@ -3300,6 +3463,20 @@
 
     const detailLogList = $('#detailLogList');
     if (detailLogList) {
+      detailLogList.querySelectorAll('[data-pin-log]').forEach((btn) => {
+        btn.onclick = async () => {
+          const idx = Number(btn.dataset.pinLog);
+          if (!b.logs || !b.logs[idx]) return;
+          b.logs[idx].pinned = !b.logs[idx].pinned;
+          b.updatedAt = new Date().toISOString();
+          await QLKHDB.saveBrief(b);
+          await reloadData();
+          scheduleCloudPush();
+          openBriefDetail(briefId);
+          toast(b.logs[idx].pinned ? 'Đã ghim lên đầu danh sách' : 'Đã bỏ ghim');
+        };
+      });
+
       detailLogList.querySelectorAll('[data-edit-log]').forEach((btn) => {
         btn.onclick = () => {
           const idx = Number(btn.dataset.editLog);
@@ -3309,6 +3486,7 @@
           itemEl.classList.add('editing');
 
           const currentText = b.logs[idx].text || '';
+          const currentType = b.logs[idx].type === 'design' ? 'design' : 'chat';
           const textEl = itemEl.querySelector('.log-text');
           const actionsEl = itemEl.querySelector('.log-item-actions');
           if (actionsEl) actionsEl.style.display = 'none';
@@ -3316,13 +3494,21 @@
           const editWrap = document.createElement('div');
           editWrap.className = 'log-edit-wrap';
           editWrap.innerHTML = `
-            <textarea class="log-edit-textarea" rows="3"></textarea>
+            <div style="display:flex;align-items:center;gap:8px">
+              <label style="font-size:12px;color:var(--text-muted);font-weight:600">Phân loại:</label>
+              <select class="select-input" data-edit-log-type style="padding:4px 8px;font-size:12px">
+                <option value="chat" ${currentType === 'chat' ? 'selected' : ''}>💬 Trao đổi khách</option>
+                <option value="design" ${currentType === 'design' ? 'selected' : ''}>🛠️ Thông tin thiết kế</option>
+              </select>
+            </div>
+            <textarea class="log-edit-textarea" rows="${Math.max(3, Math.min(10, currentText.split('\n').length + 1))}"></textarea>
             <div class="log-edit-actions">
               <button type="button" class="btn btn-outline btn-sm" data-cancel-edit-log>Hủy</button>
               <button type="button" class="btn btn-primary btn-sm" data-save-edit-log>Lưu thay đổi</button>
             </div>
           `;
           const ta = editWrap.querySelector('.log-edit-textarea');
+          const typeSel = editWrap.querySelector('[data-edit-log-type]');
           ta.value = currentText;
           textEl.replaceWith(editWrap);
           ta.focus();
@@ -3331,18 +3517,19 @@
           const saveEdit = async () => {
             const updated = ta.value.trim();
             if (!updated) {
-              toast('Nội dung nhật ký không được để trống', 'error');
+              toast('Nội dung không được để trống', 'error');
               ta.focus();
               return;
             }
             b.logs[idx].text = updated;
+            b.logs[idx].type = typeSel ? typeSel.value : currentType;
             b.logs[idx].editedAt = new Date().toISOString();
             b.updatedAt = new Date().toISOString();
             await QLKHDB.saveBrief(b);
             await reloadData();
             scheduleCloudPush();
             openBriefDetail(briefId);
-            toast('Đã cập nhật nhật ký trao đổi', 'success');
+            toast('Đã cập nhật nội dung', 'success');
           };
 
           const cancelEdit = () => {
@@ -3688,8 +3875,12 @@
       }
       if (b.logs && b.logs.length) {
         lines.push('');
-        lines.push('**Nhật ký thay đổi yêu cầu:**');
-        for (const lg of b.logs) lines.push(`- [${formatDateTime(lg.time)}] ${(lg.text || '').replace(/\n/g, '\n  ')}`);
+        lines.push('**Nhật ký trao đổi & Thông tin thiết kế:**');
+        for (const lg of b.logs) {
+          const tag = lg.type === 'design' ? '[Thiết kế]' : '[Trao đổi]';
+          const pin = lg.pinned ? '[Ghim] ' : '';
+          lines.push(`- ${pin}${tag} [${formatDateTime(lg.time)}] ${(lg.text || '').replace(/\n/g, '\n  ')}`);
+        }
       }
       lines.push('');
     }
