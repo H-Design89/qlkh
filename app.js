@@ -2060,6 +2060,266 @@
     return lbl.includes('khoảng thổi') || lbl.includes('thổi xa') || lbl.includes('air throw');
   }
 
+  function isFanSpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'fan') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl === 'quạt' || lbl.startsWith('quạt ') || lbl.includes('hãng quạt');
+  }
+
+  const FAN_PA_LEVELS = {
+    za: [0, 20, 40, 60, 80, 100, 120, 150, 180],
+    tq: [0, 20, 40, 60, 80, 100, 120, 150, 180],
+    kruger: [80, 120, 150, 180, 200, 250],
+  };
+
+  const FAN_CATALOG_DATA = {
+    za: [
+      {
+        size: 'Ø400 (ZA)',
+        shortName: 'Ziehl-Abegg Ø400',
+        model: 'FN040-VDK.0F.V7P2',
+        meta: 'D/Y: 0.26/0.18kW • 0.5/0.29A • 1340/1020rpm • 73/67dB',
+        dNote: '0.26kW - 0.5A - 1340rpm - 73dB',
+        yNote: '0.18kW - 0.29A - 1020rpm - 67dB',
+        delta: { 0: '4,400', 20: '4,200', 40: '3,900', 60: '3,600' },
+        star: { 0: '3,600', 20: '3,300', 40: '2,700', 60: '2,400' },
+      },
+      {
+        size: 'Ø450 (ZA)',
+        shortName: 'Ziehl-Abegg Ø450',
+        model: 'FN045-VDK.2F.V7P2',
+        meta: 'D/Y: 0.35/0.22kW • 0.64/0.35A • 1280/970rpm • 70/62dB',
+        dNote: '0.35kW - 0.64A - 1280rpm - 70dB',
+        yNote: '0.22kW - 0.35A - 970rpm - 62dB',
+        delta: { 0: '5,400', 20: '5,200', 40: '4,800', 60: '4,400' },
+        star: { 0: '4,300', 20: '3,800', 40: '3,500', 60: '3,200' },
+      },
+      {
+        size: 'Ø500 (ZA)',
+        shortName: 'Ziehl-Abegg Ø500 (FB050)',
+        model: 'FB050-VDK.4I.V4S',
+        meta: 'D/Y: 0.79/0.50kW • 1.45/0.87A • 1280/890rpm • 81/73dB',
+        dNote: '0.79kW - 1.45A - 1280rpm - 81dB',
+        yNote: '0.50kW - 0.87A - 890rpm - 73dB',
+        delta: { 0: '8,200', 20: '7,800', 40: '7,500', 60: '7,200', 80: '6,500' },
+        star: { 0: '6,000', 20: '5,400', 40: '4,500', 60: '3,800' },
+      },
+      {
+        size: 'Ø500 (ZA)',
+        shortName: 'Ziehl-Abegg Ø500 (FN050)',
+        model: 'FN050-VDK.4I.V7P1',
+        meta: 'D/Y: 0.77/0.49kW • 1.7/0.84A • 1300/1025rpm • 78/72dB',
+        dNote: '0.77kW - 1.7A - 1300rpm - 78dB',
+        yNote: '0.49kW - 0.84A - 1025rpm - 72dB',
+        delta: { 0: '8,000', 20: '7,800', 40: '7,500', 60: '7,200', 80: '6,900', 100: '6,500' },
+        star: { 0: '6,600', 20: '6,200', 40: '5,900', 60: '5,400', 80: '4,800' },
+      },
+      {
+        size: 'Ø560 (ZA)',
+        shortName: 'Ziehl-Abegg Ø560',
+        model: 'FN056-VDK.4M.V7P2',
+        meta: 'D/Y: 1.05/0.58kW • 2.2/1.1A • 1280/910rpm • 78/72dB',
+        dNote: '1.05kW - 2.2A - 1280rpm - 78dB',
+        yNote: '0.58kW - 1.1A - 910rpm - 72dB',
+        delta: { 0: '10,300', 20: '10,000', 40: '9,700', 60: '9,400', 80: '9,000', 100: '8,500', 120: '8,000', 150: '7,000' },
+        star: { 0: '8,000', 20: '7,500', 40: '7,000', 60: '6,000' },
+      },
+      {
+        size: 'Ø630 (ZA)',
+        shortName: 'Ziehl-Abegg Ø630',
+        model: 'FN063-VDK.6N.V7P7',
+        meta: 'D/Y: 2.7/1.75kW • 5.0/3.0A • 1330/1040rpm • 86/79dB',
+        dNote: '2.7kW - 5.0A - 1330rpm - 86dB',
+        yNote: '1.75kW - 3.0A - 1040rpm - 79dB',
+        delta: { 0: '17,700', 20: '17,200', 40: '17,000', 60: '16,500', 80: '16,200', 100: '15,900', 120: '15,500', 150: '14,800', 180: '14,000' },
+        star: { 0: '14,200', 20: '13,800', 40: '13,300', 60: '12,900', 80: '12,100', 100: '11,500', 120: '10,500' },
+      },
+    ],
+    tq: [
+      {
+        size: 'Ø300 (TQ)',
+        shortName: 'TQ/Maer Ø300 (1P 220V)',
+        model: 'YDWF68L35P4-360N-300PA S',
+        isSinglePhase: true,
+        meta: 'Cánh nhựa-lồng inox • 85W • 0.39A • 1320rpm • 57dB',
+        singleNote: '⚠ Điện 1P 220V/50Hz • 85W - 0.39A - 57dB',
+        single: { 0: '1,700', 20: '1,400', 40: '780', 60: '650 (50Pa)' },
+      },
+      {
+        size: 'Ø350 (TQ)',
+        shortName: 'TQ/Maer Ø350 (1P 220V)',
+        model: 'YDWF74L34P4-422N-350PA S',
+        isSinglePhase: true,
+        meta: 'Cánh nhựa-lồng inox • 0.162kW • 0.67A • 1329rpm • 62dB',
+        singleNote: '⚠ Điện 1P 220V/50Hz • 0.162kW - 0.67A - 62dB',
+        single: { 0: '2,890', 20: '2,700', 40: '2,400', 60: '2,100' },
+      },
+      {
+        size: 'Ø400 (TQ)',
+        shortName: 'TQ/Maer Ø400',
+        model: 'YSWF74L60P4-470N-400S',
+        meta: 'Cánh inox-lồng inox • D/Y: 0.227/0.175kW • 0.52/0.3A • 1382/1111rpm • 68/65dB',
+        dNote: '0.227kW - 0.52A - 68dB (cánh inox)',
+        yNote: '0.175kW - 0.3A - 65dB (cánh inox)',
+        delta: { 0: '4,000', 20: '3,800', 40: '3,500', 60: '3,200', 80: '2,700' },
+        star: { 0: '3,800', 20: '3,400', 40: '2,700', 60: '2,400', 80: '1,200' },
+      },
+      {
+        size: 'Ø450 (TQ)',
+        shortName: 'TQ/Maer Ø450',
+        model: 'YSWF74L60P4-522N-450S',
+        meta: 'Cánh inox-lồng inox • D/Y: 0.267/0.197kW • 0.59/0.33A • 1372/1090rpm • 60/60dB',
+        dNote: '0.267kW - 0.59A - 60dB (cánh inox)',
+        yNote: '0.197kW - 0.33A - 60dB (cánh inox)',
+        delta: { 0: '4,800', 20: '4,500', 40: '4,200', 60: '3,900', 80: '3,500' },
+        star: { 0: '4,200', 20: '3,700', 40: '3,500', 60: '3,200', 80: '2,500' },
+      },
+      {
+        size: 'Ø500 (TQ)',
+        shortName: 'TQ/Maer Ø500',
+        model: 'YSWF102L50P4-570N-500S',
+        meta: 'Cánh inox-lồng inox • D/Y: 0.645/0.511kW • 1.37/0.84A • 1393/1192rpm • 73/68dB',
+        dNote: '0.645kW - 1.37A - 73dB (cánh inox)',
+        yNote: '0.511kW - 0.84A - 68dB (cánh inox)',
+        delta: { 0: '8,000', 20: '7,700', 40: '7,500', 60: '7,100', 80: '6,700', 100: '6,500', 120: '6,000' },
+        star: { 0: '7,300', 20: '6,700', 40: '6,300', 60: '5,800', 80: '5,300', 100: '4,700', 120: '3,800' },
+      },
+      {
+        size: 'Ø550 (TQ)',
+        shortName: 'TQ/Maer Ø550',
+        model: 'YSWF102L50P4-625N-550S',
+        meta: 'Cánh inox-lồng inox • D/Y: 0.67/0.507kW • 1.27/0.82A • 1377/1105rpm • 74/71dB',
+        dNote: '0.67kW - 1.27A - 74dB (cánh inox)',
+        yNote: '0.507kW - 0.82A - 71dB (cánh inox)',
+        delta: { 0: '8,500', 20: '8,400', 40: '8,000', 60: '7,700', 80: '7,200', 100: '6,900', 120: '6,400', 150: '5,500' },
+        star: { 0: '7,500', 20: '7,100', 40: '6,600', 60: '5,900', 80: '5,100', 100: '4,400', 120: '3,200' },
+      },
+      {
+        size: 'Ø600 (TQ)',
+        shortName: 'TQ/Maer Ø600',
+        model: 'YSWF102L60P4-675N-600S',
+        meta: 'Cánh inox-lồng inox • D/Y: 0.825/0.603kW • 1.56/0.98A • 1365/1125rpm • 75/74dB',
+        dNote: '0.825kW - 1.56A - 75dB (cánh inox)',
+        yNote: '0.603kW - 0.98A - 74dB (cánh inox)',
+        delta: { 0: '10,400', 20: '10,100', 40: '9,800', 60: '9,500', 80: '9,000', 100: '8,600', 120: '8,100', 150: '7,200' },
+        star: { 0: '9,100', 20: '8,600', 40: '8,000', 60: '7,500', 80: '6,800', 100: '5,800', 120: '4,300' },
+      },
+      {
+        size: 'Ø630 (TQ)',
+        shortName: 'TQ/Maer Ø630',
+        model: 'YSWF127L65P4-753N-630S',
+        meta: 'Cánh inox-lồng inox • D/Y: 1.646/1.425kW • 3.3/2.25A • 1392/1215rpm • 78/75dB',
+        dNote: '1.646kW - 3.3A - 78dB (cánh inox)',
+        yNote: '1.425kW - 2.25A - 75dB (cánh inox)',
+        delta: { 0: '15,000', 20: '14,800', 40: '14,300', 60: '14,000', 80: '13,500', 100: '13,000', 120: '12,500', 150: '11,700', 180: '10,500' },
+        star: { 0: '14,200', 20: '13,800', 40: '13,100', 60: '12,800', 80: '12,000', 100: '11,500', 120: '10,800', 150: '9,300' },
+      },
+    ],
+    kruger: [
+      {
+        size: 'Ø630 (Kruger) - 2.2kW',
+        shortName: 'Kruger Ø630 (2.2kW)',
+        model: 'TDA630-12AA-5-5/30',
+        meta: '2.2kW • 5A • 94dB • 55kg • L630 × H750mm',
+        singleNote: '2.2kW - 5A - 94dB - 55kg - L630xH750',
+        single: { 80: '15,800', 120: '14,500', 150: '13,200', 180: '10,000' },
+      },
+      {
+        size: 'Ø710 (Kruger) - 3kW',
+        shortName: 'Kruger Ø710 (3kW)',
+        model: 'TDA710-12AA-7-7/26',
+        meta: '3kW • 6.8A • 97dB • 80kg • L720 × H840mm',
+        singleNote: '3kW - 6.8A - 97dB - 80kg - L720xH840',
+        single: { 80: '22,400', 120: '21,500', 150: '20,800', 180: '20,000', 200: '19,500' },
+      },
+      {
+        size: 'Ø710 (Kruger) - 4kW',
+        shortName: 'Kruger Ø710 (4kW)',
+        model: 'TDA710-12AA-7-7/30',
+        meta: '4kW • 98dB • L720 × H840mm',
+        singleNote: '4kW - 98dB - L720xH840',
+        single: { 80: '25,000', 120: '24,000', 150: '23,400', 180: '22,600', 200: '22,000' },
+      },
+      {
+        size: 'Ø800 (Kruger) - 5.5kW',
+        shortName: 'Kruger Ø800 (5.5kW)',
+        model: 'TDA800-12AA-7-7/28',
+        meta: '5.5kW • 11A • 101dB • 110kg • L800 × H930mm',
+        singleNote: '5.5kW - 11A - 101dB - 110kg - L800xH930',
+        single: { 80: '34,000', 120: '33,200', 150: '32,000', 180: '31,500', 200: '31,000', 250: '28,500' },
+      },
+    ],
+  };
+
+  function detectFanCatalogBrand(val) {
+    const low = String(val || '').toLowerCase();
+    if (low.includes('kruger') || low.includes('tda')) return 'kruger';
+    if (low.includes('maer') || low.includes('tq') || low.includes('yswf') || low.includes('ydwf')) return 'tq';
+    return 'za';
+  }
+
+  function buildFanCatalogListHtml(idx, brand, pa) {
+    const items = FAN_CATALOG_DATA[brand] || FAN_CATALOG_DATA.za;
+    return items
+      .map((f) => {
+        let buttonsHtml = '';
+        if (f.single) {
+          const flow = f.single[pa];
+          if (flow) {
+            const pickVal = f.shortName;
+            const pickNote = `${f.model} | ${pa}Pa: ${flow} m³/h | ${f.singleNote}`;
+            buttonsHtml = `<button type="button" class="fan-pick-btn" data-pick-fan="${idx}" data-fan-val="${esc(pickVal)}" data-fan-note="${esc(pickNote)}"><span>${f.isSinglePhase ? '1P 220V' : `${pa} Pa`}</span><strong>${esc(flow)} m³/h</strong></button>`;
+          } else {
+            buttonsHtml = `<div class="fan-pick-empty">Không đạt cột áp ${pa} Pa</div>`;
+          }
+        } else {
+          const dFlow = f.delta ? f.delta[pa] : '';
+          const yFlow = f.star ? f.star[pa] : '';
+          const parts = [];
+          if (dFlow) {
+            const dVal = `${f.shortName} - Δ (Nhanh)`;
+            const dNote = `${f.model} | Δ ${pa}Pa: ${dFlow} m³/h | ${f.dNote}`;
+            parts.push(
+              `<button type="button" class="fan-pick-btn" data-pick-fan="${idx}" data-fan-val="${esc(dVal)}" data-fan-note="${esc(dNote)}"><span>Δ Nhanh</span><strong>${esc(dFlow)} m³/h</strong></button>`
+            );
+          }
+          if (yFlow) {
+            const yVal = `${f.shortName} - Y (Chậm)`;
+            const yNote = `${f.model} | Y ${pa}Pa: ${yFlow} m³/h | ${f.yNote}`;
+            parts.push(
+              `<button type="button" class="fan-pick-btn slow" data-pick-fan="${idx}" data-fan-val="${esc(yVal)}" data-fan-note="${esc(yNote)}"><span>Y Chậm</span><strong>${esc(yFlow)} m³/h</strong></button>`
+            );
+          }
+          buttonsHtml = parts.length ? parts.join('') : `<div class="fan-pick-empty">Không đạt cột áp ${pa} Pa</div>`;
+        }
+
+        return `
+          <div class="fan-card-item">
+            <div class="fan-card-top">
+              <span class="fan-card-name">${esc(f.size)}${f.isSinglePhase ? '<span class="fan-badge-1p">⚡ 1P 220V</span>' : ''}</span>
+              <span class="fan-card-model">${esc(f.model)}</span>
+            </div>
+            <div class="fan-card-meta">${esc(f.meta)}</div>
+            <div class="fan-pick-row">${buttonsHtml}</div>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function buildFanPaBarHtml(idx, brand, activePa) {
+    const levels = FAN_PA_LEVELS[brand] || FAN_PA_LEVELS.za;
+    return (
+      `<span class="fan-pa-label">Cột áp:</span>` +
+      levels
+        .map(
+          (p) =>
+            `<button type="button" class="fan-pa-btn ${p === activePa ? 'active' : ''}" data-fan-pa="${idx}" data-pa-val="${p}">${p} Pa</button>`
+        )
+        .join('')
+    );
+  }
+
   const AIR_THROW_TABLES = {
     maer: [
       { fan: 'M350', tua: '', noDhg: '8', withDhg: '12' },
@@ -2375,11 +2635,14 @@
         const isHum = isHumiditySpecRow(row);
         const isBuf = !isHum && isBufferRoomSpecRow(row);
         const isAir = !isHum && !isBuf && isAirThrowSpecRow(row);
+        const isFan = !isHum && !isBuf && !isAir && isFanSpecRow(row);
         const recHum = isHum ? getRecommendedHumidityForRow(idx) : '';
-        const valListId = isHum ? 'listHumidity' : isBuf ? 'listBufferRoom' : row.datalist || specSlug(row.label);
+        const valListId = isHum ? 'listHumidity' : isBuf ? 'listBufferRoom' : isFan ? 'listFans' : row.datalist || specSlug(row.label);
         const rowQtyVal = row.qty !== undefined && row.qty !== '' ? row.qty : isCap ? headerQty : '';
         const airDefaultBrand = isAir ? getFanBrandForRow(idx) : 'maer';
         const airTargetNum = isAir ? parsePositiveNumber(row.value) : 0;
+        const fanDefaultBrand = isFan ? detectFanCatalogBrand(row.value) : 'za';
+        const fanDefaultPa = fanDefaultBrand === 'kruger' ? 150 : 40;
         const valCellHtml = isHum
           ? `<div class="hum-input-wrap">
               <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />
@@ -2454,7 +2717,29 @@
                     </div>
                   </div>
                 </div>`
-              : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
+              : isFan
+                ? `<div class="hum-input-wrap">
+                    <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Maer / Ziehl-Abegg / Kruger...')}" />
+                    <button type="button" class="hum-info-btn" data-toggle-fan-info="${idx}" title="Tra bảng lưu lượng quạt theo cột áp (ZA / TQ-Maer / Kruger)">i</button>
+                    <div class="hum-popover fan-catalog-popover" data-fan-hint-idx="${idx}" data-fan-brand="${fanDefaultBrand}" data-fan-pa="${fanDefaultPa}">
+                      <div class="hum-popover-title">
+                        <span>Bảng tra Quạt theo Cột áp (Pa)</span>
+                        <span style="font-size:10.5px;font-weight:500;color:var(--text-muted)">Nhấn để chọn</span>
+                      </div>
+                      <div class="fan-brand-tabs">
+                        <button type="button" class="air-tab-btn ${fanDefaultBrand === 'za' ? 'active' : ''}" data-fan-tab="${idx}" data-fan-brand="za">Ziehl-Abegg (ZA)</button>
+                        <button type="button" class="air-tab-btn ${fanDefaultBrand === 'tq' ? 'active' : ''}" data-fan-tab="${idx}" data-fan-brand="tq">TQ / Maer</button>
+                        <button type="button" class="air-tab-btn ${fanDefaultBrand === 'kruger' ? 'active' : ''}" data-fan-tab="${idx}" data-fan-brand="kruger">Kruger</button>
+                      </div>
+                      <div class="fan-pa-bar" data-fan-pa-bar="${idx}">${buildFanPaBarHtml(idx, fanDefaultBrand, fanDefaultPa)}</div>
+                      <div class="fan-list-scroll" data-fan-list="${idx}">${buildFanCatalogListHtml(idx, fanDefaultBrand, fanDefaultPa)}</div>
+                      <div class="air-throw-note">
+                        <strong>Δ</strong> = Tua NHANH • <strong>Y</strong> = Tua CHẬM (độ ồn thấp, hợp FCU/phòng chế biến).<br/>
+                        <strong>⚠ Lưu ý:</strong> Quạt <strong>Ø300 &amp; Ø350 (TQ)</strong> dùng điện <strong>1 pha 220V/50Hz</strong>. Quạt <strong>Kruger</strong> độ ồn cao (94–101 dB), chuyên Đông gió cột áp 80–250 Pa.
+                      </div>
+                    </div>
+                  </div>`
+                : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
         return `
       <tr class="${rowCls}" data-spec-row-idx="${idx}">
         <td>
@@ -4186,6 +4471,109 @@
           pop.classList.add('open');
           toggleHum.classList.add('active');
         }
+        return;
+      }
+
+      const toggleFan = e.target.closest('[data-toggle-fan-info]');
+      if (toggleFan) {
+        const idx = Number(toggleFan.dataset.toggleFanInfo);
+        const pop = document.querySelector(`.hum-popover[data-fan-hint-idx="${idx}"]`);
+        const wasOpen = pop && pop.classList.contains('open');
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        if (pop && !wasOpen) {
+          const brand = detectFanCatalogBrand(state.formSpecs[idx] ? state.formSpecs[idx].value : '');
+          const pa = brand === 'kruger' ? 150 : 40;
+          pop.dataset.fanBrand = brand;
+          pop.dataset.fanPa = String(pa);
+          pop.querySelectorAll('[data-fan-tab]').forEach((t) => {
+            t.classList.toggle('active', t.dataset.fanBrand === brand);
+          });
+          const paBar = pop.querySelector(`[data-fan-pa-bar="${idx}"]`);
+          if (paBar) paBar.innerHTML = buildFanPaBarHtml(idx, brand, pa);
+          const listEl = pop.querySelector(`[data-fan-list="${idx}"]`);
+          if (listEl) listEl.innerHTML = buildFanCatalogListHtml(idx, brand, pa);
+
+          const rect = toggleFan.getBoundingClientRect();
+          const popW = Math.min(440, window.innerWidth - 20);
+          const popH = 440;
+          const left = Math.max(10, Math.min(rect.right - popW, window.innerWidth - popW - 10));
+          const spaceBelow = window.innerHeight - rect.bottom;
+          pop.style.left = `${left}px`;
+          if (spaceBelow < popH && rect.top > popH) {
+            pop.style.top = `${Math.max(10, rect.top - popH)}px`;
+          } else {
+            pop.style.top = `${Math.min(rect.bottom + 6, Math.max(10, window.innerHeight - popH - 10))}px`;
+          }
+          pop.classList.add('open');
+          toggleFan.classList.add('active');
+        }
+        return;
+      }
+
+      const fanTab = e.target.closest('[data-fan-tab]');
+      if (fanTab) {
+        const idx = Number(fanTab.dataset.fanTab);
+        const brand = fanTab.dataset.fanBrand || 'za';
+        const pop = fanTab.closest('.fan-catalog-popover');
+        if (pop) {
+          const pa = brand === 'kruger' ? 150 : 40;
+          pop.dataset.fanBrand = brand;
+          pop.dataset.fanPa = String(pa);
+          pop.querySelectorAll('[data-fan-tab]').forEach((t) => {
+            t.classList.toggle('active', t.dataset.fanBrand === brand);
+          });
+          const paBar = pop.querySelector(`[data-fan-pa-bar="${idx}"]`);
+          if (paBar) paBar.innerHTML = buildFanPaBarHtml(idx, brand, pa);
+          const listEl = pop.querySelector(`[data-fan-list="${idx}"]`);
+          if (listEl) listEl.innerHTML = buildFanCatalogListHtml(idx, brand, pa);
+        }
+        return;
+      }
+
+      const fanPaBtn = e.target.closest('[data-fan-pa]');
+      if (fanPaBtn) {
+        const idx = Number(fanPaBtn.dataset.fanPa);
+        const pa = Number(fanPaBtn.dataset.paVal);
+        const pop = fanPaBtn.closest('.fan-catalog-popover');
+        if (pop) {
+          const brand = pop.dataset.fanBrand || 'za';
+          pop.dataset.fanPa = String(pa);
+          pop.querySelectorAll('[data-fan-pa]').forEach((b) => {
+            b.classList.toggle('active', Number(b.dataset.paVal) === pa);
+          });
+          const listEl = pop.querySelector(`[data-fan-list="${idx}"]`);
+          if (listEl) listEl.innerHTML = buildFanCatalogListHtml(idx, brand, pa);
+        }
+        return;
+      }
+
+      const pickFan = e.target.closest('[data-pick-fan]');
+      if (pickFan) {
+        const idx = Number(pickFan.dataset.pickFan);
+        const val = pickFan.dataset.fanVal || '';
+        const noteSuggestion = pickFan.dataset.fanNote || '';
+        if (state.formSpecs[idx]) {
+          state.formSpecs[idx].value = val;
+          const inp = document.querySelector(`#specRowsBody input[data-spec-field="value"][data-spec-idx="${idx}"]`);
+          if (inp) {
+            inp.value = val;
+            inp.classList.remove('field-invalid');
+          }
+          const noteInp = document.querySelector(`#specRowsBody input[data-spec-field="note"][data-spec-idx="${idx}"]`);
+          if (noteSuggestion && !(state.formSpecs[idx].note || '').trim()) {
+            state.formSpecs[idx].note = noteSuggestion;
+            if (noteInp) noteInp.value = noteSuggestion;
+          }
+          const tr = document.querySelector(`#specRowsBody tr[data-spec-row-idx="${idx}"]`);
+          if (tr) {
+            const isMissing = !(state.formSpecs[idx].label || '').trim() || !val.trim();
+            tr.classList.toggle('row-missing', isMissing);
+          }
+          updateFormCompletenessIndicator(false);
+        }
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
         return;
       }
 
