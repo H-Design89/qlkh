@@ -2067,6 +2067,128 @@
     return lbl === 'quạt' || lbl.startsWith('quạt ') || lbl.includes('hãng quạt');
   }
 
+  function isTubeSpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'tube') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl === 'ống' || lbl.startsWith('ống ') || lbl.includes('ống trao đổi nhiệt');
+  }
+
+  function isFinsSpecRow(row) {
+    if (!row || row.isGroupHeader) return false;
+    if (row.key === 'fins') return true;
+    const lbl = (row.label || '').toLowerCase();
+    return lbl.includes('cánh tản nhiệt') || lbl.includes('fins') || lbl === 'lá';
+  }
+
+  const TUBE_MOLD_OPTIONS = [
+    { code: '1', label: '9.6 Đồng 25.4x22', thick: '0.4 mm' },
+    { code: '2', label: '12.7 Đồng 31.75x27.5', thick: '0.4 mm' },
+    { code: '3', label: '12.7 Đồng 50x25', thick: '0.4 mm' },
+    { code: '4', label: '16 Đồng 45x45', thick: '0.48 mm' },
+    { code: '5', label: '16 Đồng 50x50', thick: '0.48 mm' },
+    { code: '6', label: '16 Inox 45x45', thick: '0.6 mm' },
+    { code: '7', label: '16 Inox 50x50', thick: '0.6 mm' },
+  ];
+
+  const FINS_COIL_GROUPS = {
+    d96: {
+      tab: 'Ø9.6',
+      title: 'Khuôn Ø9.6 (khổ 145mm)',
+      rows: [
+        { mat: 'Nhôm cuộn', spec: '0.12 × 145', type: 'Mạ màu' },
+        { mat: 'Đồng cuộn', spec: '0.17 × 145', type: 'Đồng' },
+      ],
+    },
+    d127_old: {
+      tab: 'Ø12.7 cũ',
+      title: 'Khuôn Ø12.7 cũ (khổ 175–180mm)',
+      rows: [
+        { mat: 'Nhôm cuộn', spec: '0.15 × 180', type: 'Nhôm thường' },
+        { mat: 'Nhôm cuộn', spec: '0.20 × 180', type: 'Nhôm thường' },
+        { mat: 'Nhôm cuộn', spec: '0.15 × 180', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.15 × 175', type: 'Epoxy' },
+        { mat: 'Đồng cuộn', spec: '0.15 × 180', type: 'Đồng' },
+      ],
+    },
+    d127_new: {
+      tab: 'Ø12.7 mới',
+      title: 'Khuôn Ø12.7 mới (khổ 220–225mm)',
+      rows: [
+        { mat: 'Nhôm cuộn', spec: '0.15 × 220', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.20 × 220', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.18 × 225', type: 'Epoxy' },
+      ],
+    },
+    d16_45: {
+      tab: 'Ø16 (45×45)',
+      title: 'Khuôn Ø16 tim 45×45 (khổ 190–195mm)',
+      rows: [
+        { mat: 'Nhôm cuộn', spec: '0.25 × 195', type: 'Nhôm thường' },
+        { mat: 'Nhôm cuộn', spec: '0.30 × 195', type: 'Nhôm thường' },
+        { mat: 'Nhôm cuộn', spec: '0.20 × 195', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.25 × 195', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.30 × 195', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.20 × 190', type: 'Epoxy' },
+        { mat: 'Nhôm cuộn', spec: '0.25 × 195', type: 'Vàng (Gold Fin)' },
+        { mat: 'Inox cuộn', spec: '0.14 × 190', type: 'Inox dệt' },
+        { mat: 'Inox cuộn', spec: '0.20 × 190', type: 'Inox dệt' },
+      ],
+    },
+    d16_50: {
+      tab: 'Ø16 (50×50)',
+      title: 'Khuôn Ø16 tim 50×50 (khổ 215–220mm)',
+      rows: [
+        { mat: 'Nhôm cuộn', spec: '0.28 × 215', type: 'Nhôm thường' },
+        { mat: 'Nhôm cuộn', spec: '0.33 × 215', type: 'Nhôm thường' },
+        { mat: 'Nhôm cuộn', spec: '0.28 × 220', type: 'Nhôm thường (8011-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.33 × 220', type: 'Nhôm thường (8011-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.28 × 215', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.33 × 215', type: 'Nhôm Magie (5052-0)' },
+        { mat: 'Nhôm cuộn', spec: '0.20 × 215', type: 'Epoxy' },
+        { mat: 'Nhôm cuộn', spec: '0.28 × 215', type: 'Epoxy' },
+      ],
+    },
+  };
+
+  function detectFinsGroupForRow(rowIdx) {
+    let start = 0;
+    for (let i = rowIdx - 1; i >= 0; i--) {
+      if (state.formSpecs[i] && state.formSpecs[i].isGroupHeader) {
+        start = i + 1;
+        break;
+      }
+    }
+    let end = state.formSpecs.length;
+    for (let i = rowIdx + 1; i < state.formSpecs.length; i++) {
+      if (state.formSpecs[i] && state.formSpecs[i].isGroupHeader) {
+        end = i;
+        break;
+      }
+    }
+    for (let i = start; i < end; i++) {
+      const r = state.formSpecs[i];
+      if (!r || !isTubeSpecRow(r)) continue;
+      const v = (r.value || '').toLowerCase();
+      if (v.includes('9.6')) return 'd96';
+      if (v.includes('12.7')) return v.includes('50x25') ? 'd127_new' : 'd127_old';
+      if (v.includes('50x50') || v.includes('50×50')) return 'd16_50';
+      if (v.includes('45x45') || v.includes('45×45')) return 'd16_45';
+      if (v.includes('16')) return 'd16_45';
+    }
+    return 'd16_45';
+  }
+
+  function buildFinsCoilTableBodyHtml(groupKey) {
+    const grp = FINS_COIL_GROUPS[groupKey] || FINS_COIL_GROUPS.d16_45;
+    return grp.rows
+      .map(
+        (r) =>
+          `<tr><td><strong>${esc(r.mat)}</strong></td><td style="text-align:center;font-family:Consolas,monospace;font-weight:700">${esc(r.spec)}</td><td>${esc(r.type)}</td></tr>`
+      )
+      .join('');
+  }
+
   const FAN_PA_LEVELS = {
     za: [0, 20, 40, 60, 80, 100, 120, 150, 180],
     tq: [0, 20, 40, 60, 80, 100, 120, 150, 180],
@@ -2636,13 +2758,16 @@
         const isBuf = !isHum && isBufferRoomSpecRow(row);
         const isAir = !isHum && !isBuf && isAirThrowSpecRow(row);
         const isFan = !isHum && !isBuf && !isAir && isFanSpecRow(row);
+        const isTube = !isHum && !isBuf && !isAir && !isFan && isTubeSpecRow(row);
+        const isFins = !isHum && !isBuf && !isAir && !isFan && !isTube && isFinsSpecRow(row);
         const recHum = isHum ? getRecommendedHumidityForRow(idx) : '';
-        const valListId = isHum ? 'listHumidity' : isBuf ? 'listBufferRoom' : isFan ? 'listFans' : row.datalist || specSlug(row.label);
+        const valListId = isHum ? 'listHumidity' : isBuf ? 'listBufferRoom' : isFan ? 'listFans' : isTube ? 'listTubes' : isFins ? 'listFins' : row.datalist || specSlug(row.label);
         const rowQtyVal = row.qty !== undefined && row.qty !== '' ? row.qty : isCap ? headerQty : '';
         const airDefaultBrand = isAir ? getFanBrandForRow(idx) : 'maer';
         const airTargetNum = isAir ? parsePositiveNumber(row.value) : 0;
         const fanDefaultBrand = isFan ? detectFanCatalogBrand(row.value) : 'za';
         const fanDefaultPa = fanDefaultBrand === 'kruger' ? 150 : 40;
+        const finsDefaultGroup = isFins ? detectFinsGroupForRow(idx) : 'd16_45';
         const valCellHtml = isHum
           ? `<div class="hum-input-wrap">
               <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />
@@ -2739,7 +2864,60 @@
                       </div>
                     </div>
                   </div>`
-                : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
+                : isTube
+                  ? `<div class="hum-input-wrap">
+                      <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'VD: 16 Inox 45x45 / Inox 304...')}" />
+                      <button type="button" class="hum-info-btn" data-toggle-tube-info="${idx}" title="Tham khảo 7 loại khuôn ống &amp; độ dày tiêu chuẩn">i</button>
+                      <div class="hum-popover ref-readonly-popover" style="width:330px" data-tube-hint-idx="${idx}">
+                        <div class="hum-popover-title">
+                          <span>Khuôn ống &amp; Độ dày tiêu chuẩn</span>
+                          <span style="font-size:10.5px;font-weight:500;color:var(--text-muted)">Tham khảo</span>
+                        </div>
+                        <table class="hum-popover-table ref-readonly-table">
+                          <thead>
+                            <tr><th style="width:52px;text-align:center">Khuôn</th><th>Cấu hình ống &amp; tim lỗ</th><th style="text-align:right">Độ dày</th></tr>
+                          </thead>
+                          <tbody>
+                            ${TUBE_MOLD_OPTIONS.map(
+                              (m) =>
+                                `<tr><td style="text-align:center;font-weight:800;color:var(--primary)">${esc(m.code)}</td><td><strong>${esc(m.label)}</strong></td><td style="text-align:right;font-weight:700;color:#0f766e">${esc(m.thick)}</td></tr>`
+                            ).join('')}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>`
+                  : isFins
+                    ? `<div class="hum-input-wrap">
+                        <input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhôm / Epoxy / Inox 304...')}" />
+                        <button type="button" class="hum-info-btn" data-toggle-fins-info="${idx}" title="Tham khảo quy cách Nhôm / Đồng / Inox cuộn theo khuôn ống">i</button>
+                        <div class="hum-popover fins-ref-popover ref-readonly-popover" data-fins-hint-idx="${idx}">
+                          <div class="hum-popover-title">
+                            <span>Tham khảo Nhôm / Đồng / Inox cuộn</span>
+                            <span style="font-size:10.5px;font-weight:500;color:var(--text-muted)">Tham khảo</span>
+                          </div>
+                          <div class="fins-group-tabs">
+                            ${Object.entries(FINS_COIL_GROUPS)
+                              .map(
+                                ([gk, g]) =>
+                                  `<button type="button" class="fins-tab-btn ${gk === finsDefaultGroup ? 'active' : ''}" data-fins-tab="${idx}" data-fins-group="${gk}">${esc(g.tab)}</button>`
+                              )
+                              .join('')}
+                          </div>
+                          <div class="air-table-scroll">
+                            <table class="hum-popover-table ref-readonly-table">
+                              <thead>
+                                <tr><th>Vật tư</th><th style="text-align:center">Dày × Khổ (mm)</th><th>Loại</th></tr>
+                              </thead>
+                              <tbody data-fins-tbody="${idx}">${buildFinsCoilTableBodyHtml(finsDefaultGroup)}</tbody>
+                            </table>
+                          </div>
+                          <div class="air-throw-note">
+                            <strong>5052-0</strong> = Nhôm Magie • <strong>8011-0</strong> = Nhôm thường.<br/>
+                            Inox cuộn chỉ có khổ <strong>190mm</strong> (Ø16 45×45) • Đồng cuộn có khổ <strong>145mm</strong> (Ø9.6) &amp; <strong>180mm</strong> (Ø12.7).
+                          </div>
+                        </div>
+                      </div>`
+                    : `<input type="text" value="${esc(row.value)}" list="${esc(valListId)}" data-spec-field="value" data-spec-idx="${idx}" placeholder="${esc(row.placeholder || 'Nhập giá trị...')}" />`;
         return `
       <tr class="${rowCls}" data-spec-row-idx="${idx}">
         <td>
@@ -3631,7 +3809,10 @@
       const airThrowVal = getSpecVal(b, 'air_throw');
       const mediumOpLine = [refVal || (kind === 'fcu' ? 'Nước' : '...'), opVal || (kind === 'fcu' ? 'Bơm' : '...')].join(' / ');
       const capLine = `Công suất: ${capVal || '...kW'} - ${firstQty} bộ`;
-      const coilLine = `Ống ${tubeVal || '...'} tim ... - lá ${finsVal || '...'}`;
+      const hasPitchInTube = /\d+\s*[x×]\s*\d+/i.test(tubeVal || '');
+      const coilLine = hasPitchInTube
+        ? `Ống ${tubeVal} - lá ${finsVal || '...'}`
+        : `Ống ${tubeVal || '...'} tim ... - lá ${finsVal || '...'}`;
 
       if (kind === 'fcu') {
         return [
@@ -4470,6 +4651,78 @@
           }
           pop.classList.add('open');
           toggleHum.classList.add('active');
+        }
+        return;
+      }
+
+      const toggleTube = e.target.closest('[data-toggle-tube-info]');
+      if (toggleTube) {
+        const idx = Number(toggleTube.dataset.toggleTubeInfo);
+        const pop = document.querySelector(`.hum-popover[data-tube-hint-idx="${idx}"]`);
+        const wasOpen = pop && pop.classList.contains('open');
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        if (pop && !wasOpen) {
+          const rect = toggleTube.getBoundingClientRect();
+          const popW = Math.min(330, window.innerWidth - 20);
+          const popH = 265;
+          const left = Math.max(10, Math.min(rect.right - popW, window.innerWidth - popW - 10));
+          const spaceBelow = window.innerHeight - rect.bottom;
+          pop.style.left = `${left}px`;
+          if (spaceBelow < popH && rect.top > popH) {
+            pop.style.top = `${Math.max(10, rect.top - popH)}px`;
+          } else {
+            pop.style.top = `${Math.min(rect.bottom + 6, Math.max(10, window.innerHeight - popH - 10))}px`;
+          }
+          pop.classList.add('open');
+          toggleTube.classList.add('active');
+        }
+        return;
+      }
+
+      const toggleFins = e.target.closest('[data-toggle-fins-info]');
+      if (toggleFins) {
+        const idx = Number(toggleFins.dataset.toggleFinsInfo);
+        const pop = document.querySelector(`.hum-popover[data-fins-hint-idx="${idx}"]`);
+        const wasOpen = pop && pop.classList.contains('open');
+        $$('.hum-popover.open').forEach((p) => p.classList.remove('open'));
+        $$('.hum-info-btn.active').forEach((b) => b.classList.remove('active'));
+        if (pop && !wasOpen) {
+          const grpKey = detectFinsGroupForRow(idx);
+          pop.querySelectorAll('[data-fins-tab]').forEach((t) => {
+            t.classList.toggle('active', t.dataset.finsGroup === grpKey);
+          });
+          const tb = pop.querySelector(`[data-fins-tbody="${idx}"]`);
+          if (tb) tb.innerHTML = buildFinsCoilTableBodyHtml(grpKey);
+
+          const rect = toggleFins.getBoundingClientRect();
+          const popW = Math.min(410, window.innerWidth - 20);
+          const popH = 380;
+          const left = Math.max(10, Math.min(rect.right - popW, window.innerWidth - popW - 10));
+          const spaceBelow = window.innerHeight - rect.bottom;
+          pop.style.left = `${left}px`;
+          if (spaceBelow < popH && rect.top > popH) {
+            pop.style.top = `${Math.max(10, rect.top - popH)}px`;
+          } else {
+            pop.style.top = `${Math.min(rect.bottom + 6, Math.max(10, window.innerHeight - popH - 10))}px`;
+          }
+          pop.classList.add('open');
+          toggleFins.classList.add('active');
+        }
+        return;
+      }
+
+      const finsTab = e.target.closest('[data-fins-tab]');
+      if (finsTab) {
+        const idx = Number(finsTab.dataset.finsTab);
+        const grpKey = finsTab.dataset.finsGroup || 'd16_45';
+        const pop = finsTab.closest('.fins-ref-popover');
+        if (pop) {
+          pop.querySelectorAll('[data-fins-tab]').forEach((t) => {
+            t.classList.toggle('active', t.dataset.finsGroup === grpKey);
+          });
+          const tb = pop.querySelector(`[data-fins-tbody="${idx}"]`);
+          if (tb) tb.innerHTML = buildFinsCoilTableBodyHtml(grpKey);
         }
         return;
       }

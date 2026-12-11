@@ -3574,6 +3574,46 @@ textarea:focus {
   padding: 2px 0;
 }
 
+/* Read-only Reference Popovers (Tube Mold & Fins Coil) */
+.ref-readonly-table tbody tr {
+  cursor: default !important;
+}
+
+.ref-readonly-table tbody tr:hover {
+  background: var(--surface-alt) !important;
+}
+
+.fins-ref-popover {
+  width: 410px;
+  max-width: calc(100vw - 20px);
+  padding: 10px;
+}
+
+.fins-group-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.fins-tab-btn {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-alt);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.fins-tab-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
 /* Quick filter button (Tiếp nhận) */
 .quick-filter-btn {
   display: inline-flex;

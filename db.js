@@ -24,7 +24,7 @@ const PRODUCT_TEMPLATES = {
   dan_lanh_dong_gio: {
     name: 'Dàn lạnh / FCU chạy gas',
     defaultTitle: 'Dàn lạnh',
-    equipSuggestions: ['Dàn lạnh', 'FCU', 'Dàn lạnh kho trữ', 'Dàn lạnh kho', 'Dàn lạnh tiền đông', 'Dàn lạnh phòng đệm'],
+    equipSuggestions: ['Dàn lạnh', 'FCU', 'Dàn lạnh kho trữ', 'Dàn lạnh kho', 'Dàn lạnh tiền đông', 'Dàn lạnh phòng đệm', 'Dàn coil'],
     specs: [
       { key: 'capacity', label: 'Công suất (kW)', value: '', note: '', highlight: false, capColor: 'thiet_ke', isPrimaryQtyRow: true, datalist: '' },
       { key: 'refrigerant', label: 'Môi chất', value: '', note: '', highlight: false, datalist: 'listRefrigerants' },
